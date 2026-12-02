@@ -1,0 +1,378 @@
+{% extends 'base.html' %}
+{% block title %}Reviewer Task Hub — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:dashboard_router' %}">AttendSync</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Reviewer Tasks Hub</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1"><i class="bi bi-kanban text-primary me-2"></i>Reviewer Task Management Hub</h1>
+      <p class="text-muted mb-0">Prioritized operational queues for pending verifications, approvals, exceptions, and appeals.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-primary fs-6 px-3 py-2 tabular-nums">
+        <i class="bi bi-list-task me-1"></i> {{ queues.total_tasks }} Active Tasks
+      </span>
+      <a href="{% url 'benefits:holiday_calendar' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-calendar3 me-1"></i> Holiday Calendar
+      </a>
+    </div>
+  </div>
+
+  <!-- Queue Nav Tabs -->
+  <ul class="nav nav-pills mb-4 gap-2 flex-wrap" id="taskTab" role="tablist">
+    {% if queues.lecturer_pending %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active rounded-pill px-3 py-2" id="lecturer-tab" data-bs-toggle="pill" data-bs-target="#lecturer-queue" type="button" role="tab">
+        <i class="bi bi-person-check me-1"></i> Lecturer Reviews
+        <span class="badge bg-light text-dark ms-1">{{ queues.lecturer_pending|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+
+    {% if queues.hod_pending %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link {% if not queues.lecturer_pending %}active{% endif %} rounded-pill px-3 py-2" id="hod-tab" data-bs-toggle="pill" data-bs-target="#hod-queue" type="button" role="tab">
+        <i class="bi bi-shield-check me-1"></i> HOD Approvals
+        <span class="badge bg-light text-dark ms-1">{{ queues.hod_pending|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+
+    {% if queues.exception_reviews %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link text-danger border border-danger-subtle rounded-pill px-3 py-2" id="exceptions-tab" data-bs-toggle="pill" data-bs-target="#exceptions-queue" type="button" role="tab">
+        <i class="bi bi-heart-pulse-fill me-1"></i> Medical Exceptions
+        <span class="badge bg-danger ms-1">{{ queues.exception_reviews|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+
+    {% if queues.appeal_reviews %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2" id="appeals-tab" data-bs-toggle="pill" data-bs-target="#appeals-queue" type="button" role="tab">
+        <i class="bi bi-arrow-repeat me-1"></i> Appeals
+        <span class="badge bg-warning text-dark ms-1">{{ queues.appeal_reviews|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+
+    {% if queues.extension_requests %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link text-info-emphasis border border-info-subtle rounded-pill px-3 py-2" id="extensions-tab" data-bs-toggle="pill" data-bs-target="#extensions-queue" type="button" role="tab">
+        <i class="bi bi-clock-history me-1"></i> Extension Requests
+        <span class="badge bg-info text-dark ms-1">{{ queues.extension_requests|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+
+    {% if queues.overdue_reviews %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link text-danger border border-danger-subtle rounded-pill px-3 py-2" id="overdue-tab" data-bs-toggle="pill" data-bs-target="#overdue-queue" type="button" role="tab">
+        <i class="bi bi-alarm-fill me-1"></i> Overdue Tickets
+        <span class="badge bg-danger ms-1">{{ queues.overdue_reviews|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+
+    {% if queues.clarification_pending %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link rounded-pill px-3 py-2" id="clarification-tab" data-bs-toggle="pill" data-bs-target="#clarification-queue" type="button" role="tab">
+        <i class="bi bi-chat-left-dots me-1"></i> Clarification Pending
+        <span class="badge bg-light text-dark ms-1">{{ queues.clarification_pending|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+
+    {% if queues.coordinator_pending %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link rounded-pill px-3 py-2" id="coord-tab" data-bs-toggle="pill" data-bs-target="#coord-queue" type="button" role="tab">
+        <i class="bi bi-calendar-check me-1"></i> Event Verifications
+        <span class="badge bg-light text-dark ms-1">{{ queues.coordinator_pending|length }}</span>
+      </button>
+    </li>
+    {% endif %}
+  </ul>
+
+  <!-- Tab Contents -->
+  <div class="tab-content" id="taskTabContent">
+    <!-- 1. Lecturer Reviews -->
+    {% if queues.lecturer_pending %}
+    <div class="tab-pane fade show active" id="lecturer-queue" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-person-check me-2 text-primary"></i>Assigned Tickets Pending Lecturer Verification</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ticket Number</th>
+                <th>Student</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Age</th>
+                <th>Deadline Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in queues.lecturer_pending %}
+              <tr>
+                <td class="fw-bold"><a href="{% url 'benefits:ticket_detail' t.id %}" class="text-decoration-none">{{ t.ticket_number }}</a></td>
+                <td>{{ t.student.usn }} <small class="text-muted d-block">{{ t.student.full_name }}</small></td>
+                <td><span class="badge bg-light text-dark border">{{ t.category.name }}</span></td>
+                <td><span class="badge bg-{{ t.priority_badge_class }}">{{ t.get_priority_display }}</span></td>
+                <td><span class="text-muted small">{{ t.age_days }}d {{ t.age_hours }}h</span></td>
+                <td>
+                  <span class="badge {% if t.dossier.urgency == 'EXPIRED' %}bg-danger{% elif t.dossier.urgency == 'WARNING_48H' %}bg-warning text-dark{% else %}bg-success-subtle text-success{% endif %}">
+                    {{ t.dossier.status_label }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'benefits:lecturer_ticket_review' t.id %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-pencil-square me-1"></i> Review
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 2. HOD Approvals -->
+    {% if queues.hod_pending %}
+    <div class="tab-pane fade {% if not queues.lecturer_pending %}show active{% endif %}" id="hod-queue" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-shield-check me-2 text-primary"></i>Tickets Awaiting Final HOD Approval</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ticket Number</th>
+                <th>Student</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Age</th>
+                <th>Deadline Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in queues.hod_pending %}
+              <tr>
+                <td class="fw-bold"><a href="{% url 'benefits:ticket_detail' t.id %}" class="text-decoration-none">{{ t.ticket_number }}</a></td>
+                <td>{{ t.student.usn }} <small class="text-muted d-block">{{ t.student.full_name }}</small></td>
+                <td><span class="badge bg-light text-dark border">{{ t.category.name }}</span></td>
+                <td><span class="badge bg-{{ t.priority_badge_class }}">{{ t.get_priority_display }}</span></td>
+                <td><span class="text-muted small">{{ t.age_days }}d ({{ t.age_hours }}h)</span></td>
+                <td>
+                  <span class="badge {% if t.dossier.urgency == 'EXPIRED' %}bg-danger{% elif t.dossier.urgency == 'WARNING_48H' %}bg-warning text-dark{% else %}bg-success-subtle text-success{% endif %}">
+                    {{ t.dossier.status_label }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'benefits:hod_ticket_review' t.id %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-shield-check me-1"></i> Decide
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 3. Medical Exceptions Queue -->
+    {% if queues.exception_reviews %}
+    <div class="tab-pane fade" id="exceptions-queue" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h6 class="fw-bold mb-0 text-danger"><i class="bi bi-heart-pulse-fill me-2"></i>Emergency &amp; Late Medical Exception Reviews</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ticket</th>
+                <th>Student</th>
+                <th>Exception Reason</th>
+                <th>Hospital / Dates</th>
+                <th>Age</th>
+                <th class="text-end">Adjudicate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for exc in queues.exception_reviews %}
+              <tr>
+                <td class="fw-bold"><a href="{% url 'benefits:ticket_detail' exc.ticket.id %}">{{ exc.ticket.ticket_number }}</a></td>
+                <td>{{ exc.ticket.student.usn }}</td>
+                <td>
+                  <span class="badge bg-danger-subtle text-danger mb-1">{{ exc.get_exception_category_display }}</span>
+                  <div class="small text-muted text-truncate" style="max-width: 280px;">{{ exc.explanation }}</div>
+                </td>
+                <td>
+                  <div class="small fw-semibold">{{ exc.hospital_clinic_name|default:"Not specified" }}</div>
+                  {% if exc.admission_date %}
+                  <div class="small text-muted">{{ exc.admission_date|date:"d M" }} - {{ exc.discharge_date|date:"d M Y"|default:"Present" }}</div>
+                  {% endif %}
+                </td>
+                <td><span class="text-muted small">{{ exc.age_days }}d</span></td>
+                <td class="text-end">
+                  <a href="{% url 'benefits:ticket_detail' exc.ticket.id %}" class="btn btn-sm btn-outline-danger">
+                    Review Exception
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 4. Appeals Queue -->
+    {% if queues.appeal_reviews %}
+    <div class="tab-pane fade" id="appeals-queue" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h6 class="fw-bold mb-0 text-warning-emphasis"><i class="bi bi-arrow-repeat me-2"></i>Student Appeals Pending HOD Adjudication</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Appeal Number</th>
+                <th>Original Ticket</th>
+                <th>Student</th>
+                <th>Appeal Reason</th>
+                <th>Deadline</th>
+                <th class="text-end">Adjudicate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in queues.appeal_reviews %}
+              <tr>
+                <td class="fw-bold">{{ a.appeal_number }}</td>
+                <td><a href="{% url 'benefits:ticket_detail' a.ticket.id %}">{{ a.ticket.ticket_number }}</a></td>
+                <td>{{ a.student.usn }}</td>
+                <td><div class="small text-muted text-truncate" style="max-width: 300px;">{{ a.appeal_reason }}</div></td>
+                <td><small class="text-muted">{{ a.appeal_deadline|date:"d M Y" }}</small></td>
+                <td class="text-end">
+                  <a href="{% url 'benefits:ticket_detail' a.ticket.id %}" class="btn btn-sm btn-outline-warning text-dark">
+                    Adjudicate Appeal
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 5. Extension Requests -->
+    {% if queues.extension_requests %}
+    <div class="tab-pane fade" id="extensions-queue" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h6 class="fw-bold mb-0 text-info-emphasis"><i class="bi bi-clock-history me-2"></i>Pending Deadline Extension Requests</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ticket</th>
+                <th>Student</th>
+                <th>Original Deadline</th>
+                <th>Requested Days</th>
+                <th>Reason</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ext in queues.extension_requests %}
+              <tr>
+                <td class="fw-bold"><a href="{% url 'benefits:ticket_detail' ext.ticket.id %}">{{ ext.ticket.ticket_number }}</a></td>
+                <td>{{ ext.ticket.student.usn }}</td>
+                <td><small class="text-muted">{{ ext.original_deadline|date:"d M Y H:i" }}</small></td>
+                <td><span class="badge bg-info text-dark">+{{ ext.requested_days }} Days</span></td>
+                <td><div class="small text-muted text-truncate" style="max-width: 250px;">{{ ext.reason }}</div></td>
+                <td class="text-end">
+                  <a href="{% url 'benefits:ticket_detail' ext.ticket.id %}" class="btn btn-sm btn-outline-info text-dark">
+                    Review Request
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 6. Overdue Queue -->
+    {% if queues.overdue_reviews %}
+    <div class="tab-pane fade" id="overdue-queue" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h6 class="fw-bold mb-0 text-danger"><i class="bi bi-alarm-fill me-2"></i>Overdue Active Applications</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ticket</th>
+                <th>Student</th>
+                <th>Category</th>
+                <th>Effective Deadline</th>
+                <th>Current Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in queues.overdue_reviews %}
+              <tr>
+                <td class="fw-bold"><a href="{% url 'benefits:ticket_detail' t.id %}">{{ t.ticket_number }}</a></td>
+                <td>{{ t.student.usn }}</td>
+                <td>{{ t.category.name }}</td>
+                <td><span class="badge bg-danger">{{ t.dossier.effective_deadline|date:"d M Y H:i" }}</span></td>
+                <td><span class="badge bg-secondary">{{ t.get_status_display }}</span></td>
+                <td class="text-end">
+                  <a href="{% url 'benefits:ticket_detail' t.id %}" class="btn btn-sm btn-outline-danger">
+                    Inspect Ticket
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if queues.total_tasks == 0 %}
+  <div class="card border-0 shadow-sm p-5 text-center text-muted">
+    <i class="bi bi-check-circle-fill text-success fs-1 mb-3"></i>
+    <h5 class="fw-bold text-dark">All Queues are Clear!</h5>
+    <p class="mb-0">There are no pending verifications, exception reviews, or student appeals requiring immediate action.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

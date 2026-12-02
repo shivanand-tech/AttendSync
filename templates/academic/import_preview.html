@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Import Validation Preview{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">Import Validation &amp; Preview</h3>
+      <p class="text-muted mb-0">File: <code>{{ file_name }}</code> &bull; Type: <span class="badge bg-light text-dark border">{{ import_type }}</span></p>
+    </div>
+    <a href="{% url 'academic:bulk_import' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Cancel &amp; Re-upload
+    </a>
+  </div>
+
+  <!-- Metric Summary -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+      <div class="card stat-card h-100 p-3">
+        <div class="text-muted small text-uppercase fw-semibold">Total Rows Scanned</div>
+        <div class="fs-3 fw-bold text-dark mt-1">{{ total_rows }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card stat-card stat-success h-100 p-3">
+        <div class="text-muted small text-uppercase fw-semibold">Valid Verified Records</div>
+        <div class="fs-3 fw-bold text-success mt-1">{{ valid_count }}</div>
+        <div class="small text-muted mt-1">Ready to insert into database</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card stat-card {% if error_count > 0 %}stat-danger{% else %}stat-success{% endif %} h-100 p-3">
+        <div class="text-muted small text-uppercase fw-semibold">Errors / Duplicates</div>
+        <div class="fs-3 fw-bold {% if error_count > 0 %}text-danger{% else %}text-success{% endif %} mt-1">{{ error_count }}</div>
+        <div class="small text-muted mt-1">{% if error_count > 0 %}Will be skipped or rejected{% else %}Zero errors detected{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error Rows Report (if any) -->
+  {% if error_rows %}
+  <div class="card mb-4 border-danger">
+    <div class="card-header bg-danger-subtle text-danger py-3">
+      <h5 class="card-title fw-bold mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Rejected Rows ({{ error_rows|length }})</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Row #</th>
+            <th>Identifiers / Data</th>
+            <th>Validation Error Reasons</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for err in error_rows %}
+          <tr>
+            <td><span class="badge bg-danger text-white">Row {{ err.row }}</span></td>
+            <td class="small font-monospace">{{ err.record_display }}</td>
+            <td>
+              <ul class="mb-0 text-danger small ps-3">
+                {% for msg in err.errors %}
+                  <li>{{ msg }}</li>
+                {% endfor %}
+              </ul>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Valid Records Preview -->
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center py-3">
+      <h5 class="card-title fw-bold mb-0">Verified Records for Insertion ({{ valid_count }})</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Row #</th>
+            <th>Primary Identifier</th>
+            <th>Name / Details</th>
+            <th>Department</th>
+            <th>Scope / Allocation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in valid_rows %}
+          <tr>
+            <td><span class="badge bg-light text-dark border">Row {{ r.row }}</span></td>
+            <td><span class="fw-bold font-monospace text-primary">{{ r.primary_id }}</span></td>
+            <td>{{ r.name_display }}</td>
+            <td>{{ r.department_code }}</td>
+            <td>{{ r.scope_display }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-4 text-muted">No valid rows available to import.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Confirmation Bar -->
+  <div class="card p-3 bg-light shadow-sm">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <strong>Ready to proceed?</strong>
+        <span class="text-muted small ms-2">Clicking confirm will commit all {{ valid_count }} verified rows into the live database.</span>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'academic:bulk_import' %}" class="btn btn-secondary">Discard</a>
+        {% if valid_count > 0 %}
+        <form method="post" action="{% url 'academic:bulk_import_commit' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-success fw-semibold px-4" onclick="return confirm('Commit {{ valid_count }} verified records into database?');">
+            <i class="bi bi-check-circle-fill me-1"></i> Confirm &amp; Import {{ valid_count }} Records
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

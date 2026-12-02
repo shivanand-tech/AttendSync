@@ -1,0 +1,586 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Student Attendance & Benefit Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Stitch Breadcrumb & Top Welcome Header -->
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:student_dashboard' %}">AttendSync</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Student Dashboard</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-2">Student Portal — {{ student.display_name }}</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="as-meta-pill as-meta-pill-mono">
+          USN: {{ student_profile.usn|default:student.username }}
+        </span>
+        <span class="as-meta-pill">
+          <i class="bi bi-building text-primary"></i>
+          {{ department.name|default:"General" }}
+        </span>
+        {% if student_profile and student_profile.class_section %}
+        <span class="as-meta-pill">
+          <i class="bi bi-mortarboard text-info"></i>
+          Sem {{ student_profile.class_section.semester }} &middot; Sec {{ student_profile.class_section.section }}
+        </span>
+        {% endif %}
+        <span class="as-rule-pill">
+          <i class="bi bi-shield-check"></i> {{ min_attendance_rule }}% Minimum Policy
+        </span>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a href="{% url 'attendance:student_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-calendar-check me-1"></i> Detailed Attendance
+      </a>
+      <a href="{% url 'reports:export' %}?report_type=STUDENT_ATTENDANCE&format=PDF" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-file-earmark-pdf me-1"></i> Official PDF Report
+      </a>
+      <a href="{% url 'benefits:ticket_apply' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-circle me-1"></i> Apply for Benefit / OD
+      </a>
+    </div>
+  </div>
+
+  <!-- Notification & Shortage Warning Alerts -->
+  {% if is_shortage %}
+  <div class="alert alert-danger d-flex align-items-center justify-content-between p-3 mb-4 border-start border-4 border-danger" role="alert">
+    <div class="d-flex align-items-center gap-3">
+      <i class="bi bi-exclamation-octagon-fill fs-2 text-danger flex-shrink-0"></i>
+      <div>
+        <div class="fw-bold fs-6">Critical Attendance Shortage Alert (&lt; {{ min_attendance_rule }}%)</div>
+        <div class="small mt-1">
+          Your current attendance is <strong class="tabular-nums">{{ attendance_percentage }}%</strong>.
+          You require <strong class="tabular-nums">{{ classes_needed }} consecutive classes</strong> attended with zero absences to achieve the mandatory {{ min_attendance_rule }}% threshold.
+        </div>
+      </div>
+    </div>
+    <div class="d-none d-md-block text-end flex-shrink-0 ms-3">
+      <span class="badge bg-danger fs-6 px-3 py-2 font-mono tabular-nums">Need +{{ classes_needed }} Classes</span>
+    </div>
+  </div>
+  {% endif %}
+
+  {% for notif in ticket_notifications %}
+  <div class="alert alert-{{ notif.type }} alert-dismissible fade show p-3 mb-3" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi {% if notif.type == 'warning' %}bi-exclamation-triangle-fill text-warning{% elif notif.type == 'danger' %}bi-exclamation-octagon-fill text-danger{% else %}bi-info-circle-fill text-info{% endif %} fs-5"></i>
+      <div>
+        <strong>{{ notif.title }}:</strong> {{ notif.message }}
+      </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+  {% endfor %}
+
+  <!-- Metric Overview Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card {% if is_shortage %}as-kpi-accent-danger{% elif attendance_percentage >= 85 %}as-kpi-accent-success{% else %}as-kpi-accent-warning{% endif %} h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Overall Attendance</div>
+            <div class="fs-2 font-headline fw-bold tabular-nums {% if is_shortage %}text-danger{% elif attendance_percentage >= 85 %}text-success{% else %}text-warning{% endif %} mt-1">
+              {{ attendance_percentage }}%
+            </div>
+          </div>
+          <div class="as-kpi-icon {% if is_shortage %}bg-danger-subtle text-danger{% elif attendance_percentage >= 85 %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %}">
+            <i class="bi bi-pie-chart-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 small">
+          {% if is_shortage %}
+          <span class="text-danger fw-semibold tabular-nums"><i class="bi bi-arrow-down-right"></i> {{ overall.shortage_deficit }}% below requirement</span>
+          {% else %}
+          <span class="text-success"><i class="bi bi-check-circle-fill"></i> Compliant with {{ min_attendance_rule }}% policy</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-primary h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Conducted Classes</div>
+            <div class="fs-2 font-headline fw-bold text-white tabular-nums mt-1">{{ total_classes }}</div>
+          </div>
+          <div class="as-kpi-icon bg-primary-subtle text-primary">
+            <i class="bi bi-calendar4-week"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small tabular-nums">
+          <strong class="text-white">{{ total_attended }}</strong> Attended &bull; <strong class="text-danger">{{ total_missed }}</strong> Missed
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-cyan h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Approved Benefits (OD/Med)</div>
+            <div class="fs-2 font-headline fw-bold text-info tabular-nums mt-1">
+              {{ approved_od|add:excused_medical }}
+            </div>
+          </div>
+          <div class="as-kpi-icon bg-info-subtle text-info">
+            <i class="bi bi-award-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small tabular-nums">
+          <strong class="text-white">{{ approved_od }}</strong> On-Duty &bull; <strong class="text-white">{{ excused_medical }}</strong> Medical
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card {% if is_shortage %}as-kpi-accent-danger{% else %}as-kpi-accent-success{% endif %} h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">
+              {% if is_shortage %}Recovery Classes Needed{% else %}Calculated Safe Margin{% endif %}
+            </div>
+            <div class="fs-2 font-headline fw-bold tabular-nums {% if is_shortage %}text-danger{% else %}text-success{% endif %} mt-1">
+              {% if is_shortage %}
+              +{{ classes_needed }} Classes
+              {% else %}
+              +{{ safe_margin }} Classes
+              {% endif %}
+            </div>
+          </div>
+          <div class="as-kpi-icon {% if is_shortage %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+            <i class="bi bi-calculator"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small">
+          {{ safe_margin_text }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analytics & Charts Row -->
+  <div class="row g-4 mb-4">
+    <!-- Monthly Progression Trend Chart -->
+    <div class="col-12 col-lg-7">
+      <div class="card h-100">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-graph-up text-primary fs-5"></i>
+            <h5 class="card-title fw-bold mb-0 text-white">Monthly Attendance Progression</h5>
+          </div>
+          <span class="badge bg-primary-subtle text-primary">Live Trend</span>
+        </div>
+        <div class="card-body">
+          <canvas id="monthlyTrendChart" height="150"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- What-If Simulator Card -->
+    <div class="col-12 col-lg-5" id="simulator">
+      <div class="card h-100" id="whatIfSimulatorCard"
+           data-current-attended="{{ effective_present|default:total_attended|default:0 }}"
+           data-current-conducted="{{ effective_conducted|default:total_classes|default:0 }}"
+           data-min-pct="{{ min_attendance_rule|default:85 }}"
+           data-healthy-pct="{{ healthy_threshold|default:90 }}">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-sliders text-info fs-5"></i>
+            <h5 class="card-title fw-bold mb-0 text-white">What-If Attendance Simulator</h5>
+          </div>
+          <span class="badge bg-primary-subtle text-primary font-mono tabular-nums">Current: {{ attendance_percentage }}%</span>
+        </div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">
+            Simulate future class attendance against your official baseline (<strong class="text-white tabular-nums">{{ effective_present|default:total_attended }}</strong> / <strong class="text-white tabular-nums">{{ effective_conducted|default:total_classes }}</strong> classes) and the <strong class="text-white">{{ min_attendance_rule }}%</strong> requirement. Hypothetical projections never alter official records.
+          </p>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label for="simAttend" class="form-label small fw-semibold">Upcoming Classes Attended</label>
+              <input type="number" id="simAttend" class="form-control form-control-sm font-mono" value="5" min="0" max="1000" step="1">
+            </div>
+            <div class="col-6">
+              <label for="simMiss" class="form-label small fw-semibold">Upcoming Classes Missed</label>
+              <input type="number" id="simMiss" class="form-control form-control-sm font-mono" value="0" min="0" max="1000" step="1">
+            </div>
+          </div>
+          <div id="simValidationError" class="alert alert-danger py-2 px-3 small d-none mb-3" role="alert"></div>
+          <button type="button" class="btn btn-primary btn-sm w-100 mb-3" id="runSimulationBtn">
+            <i class="bi bi-play-circle me-1"></i> Calculate Projected Percentage
+          </button>
+          <div class="p-3 as-sim-box text-center">
+            <div class="small text-muted text-uppercase fw-semibold">Projected Attendance</div>
+            <div class="fs-3 font-headline fw-bold text-primary tabular-nums mt-1" id="projectedPctDisplay">{{ attendance_percentage }}%</div>
+            <div class="mt-1 mb-2">
+              <span id="projectedStatusBadge" class="badge {% if attendance_percentage >= 90 %}bg-success-subtle text-success{% elif not is_shortage %}bg-info-subtle text-info{% else %}bg-danger-subtle text-danger{% endif %}">
+                {% if attendance_percentage >= 90 %}Healthy Attendance{% elif not is_shortage %}Meets College Requirement{% else %}Attendance Shortage{% endif %}
+              </span>
+            </div>
+            <div class="small text-muted mb-1 tabular-nums" id="simPlannedSummary">
+              Current: <strong class="text-white">{{ attendance_percentage }}%</strong> &bull; Requirement: <strong class="text-white">{{ min_attendance_rule }}%</strong>
+            </div>
+            <div class="small text-muted mt-1" id="projectedNoteDisplay">{{ safe_margin_text }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subject-Wise Attendance Table -->
+  <div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
+      <div>
+        <h5 class="card-title fw-bold mb-0 text-white">Subject-Wise Attendance Details</h5>
+        <small class="text-muted">Conducted sessions, physical presence, OD/Medical benefits, and {{ min_attendance_rule }}% compliance</small>
+      </div>
+      <a href="{% url 'reports:export' %}?report_type=STUDENT_ATTENDANCE&format=EXCEL" class="btn btn-outline-success btn-sm">
+        <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+      </a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Course Code</th>
+            <th>Course Name</th>
+            <th>Attended / Total</th>
+            <th>OD Benefit</th>
+            <th>Medical Benefit</th>
+            <th>Percentage</th>
+            <th>Compliance Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sub in subject_attendance %}
+          <tr>
+            <td><span class="font-mono fw-semibold text-info">{{ sub.code }}</span></td>
+            <td class="text-white">{{ sub.name }}</td>
+            <td class="tabular-nums"><strong class="text-white">{{ sub.attended }}</strong> / {{ sub.total }}</td>
+            <td><span class="badge bg-warning-subtle text-warning tabular-nums">{{ sub.od|default:0 }}</span></td>
+            <td><span class="badge bg-info-subtle text-info tabular-nums">{{ sub.medical|default:0 }}</span></td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold tabular-nums text-white">{{ sub.pct }}%</span>
+                <div class="progress as-progress-track flex-grow-1" style="height: 6px; width: 76px;">
+                  <div class="progress-bar {% if sub.pct >= 85 %}bg-success{% elif sub.pct >= 75 %}bg-warning{% else %}bg-danger{% endif %}"
+                       style="width: {{ sub.pct }}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              {% if sub.is_shortage %}
+              <span class="badge bg-danger-subtle text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i>Shortage (&lt; {{ min_attendance_rule }}%)</span>
+              {% else %}
+              <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Safe (&ge; {{ min_attendance_rule }}%)</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-4 text-muted">
+              <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+              No conducted class sessions recorded yet for your enrolled semester courses.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Benefit Applications & Official Certificates Row -->
+  <div class="row g-4">
+    <!-- Recent Benefit Tickets -->
+    <div class="col-12 col-lg-7">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center py-3">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-ticket-perforated-fill text-primary fs-5"></i>
+            <h5 class="card-title fw-bold mb-0 text-white">Recent Benefit Applications</h5>
+          </div>
+          <a href="{% url 'benefits:student_ticket_list' %}" class="btn btn-outline-primary btn-sm">
+            View All Tickets
+          </a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th>Ticket ID</th>
+                <th>Category</th>
+                <th>Dates</th>
+                <th>Status</th>
+                <th>Deadline</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in recent_tickets %}
+              <tr>
+                <td><span class="fw-bold font-mono text-info">{{ t.ticket_number }}</span></td>
+                <td class="text-white">{{ t.category.name|default:"Leave Claim" }}</td>
+                <td class="tabular-nums">{{ t.start_date|date:"M d" }} - {{ t.end_date|date:"M d" }}</td>
+                <td>
+                  <span class="badge {% if t.status == 'APPROVED' or t.status == 'ATTENDANCE_UPDATED' %}bg-success-subtle text-success{% elif t.status == 'REJECTED' %}bg-danger-subtle text-danger{% elif t.status == 'NEED_CLARIFICATION' %}bg-warning-subtle text-warning{% else %}bg-primary-subtle text-primary{% endif %}">
+                    {{ t.status }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {% if t.dossier.urgency == 'EXPIRED' %}bg-danger{% elif t.dossier.urgency == 'WARNING_48H' or t.dossier.urgency == 'EXPIRING_TODAY' %}bg-warning text-dark{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                    {{ t.dossier.status_label|default:"Standard" }}
+                  </span>
+                </td>
+                <td>
+                  <a href="{% url 'benefits:ticket_detail' t.id %}" class="btn btn-sm btn-outline-secondary py-0 px-2">
+                    Dossier
+                  </a>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">
+                  No benefit applications submitted yet.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Official Documents & Accreditation Certificates -->
+    <div class="col-12 col-lg-5">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center py-3">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-patch-check-fill text-success fs-5"></i>
+            <h5 class="card-title fw-bold mb-0 text-white">Official Certificates</h5>
+          </div>
+          <span class="badge bg-success-subtle text-success">Verified</span>
+        </div>
+        <div class="card-body p-3">
+          {% if certificates %}
+          <div class="list-group list-group-flush">
+            {% for cert in certificates %}
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-0">
+              <div>
+                <div class="fw-semibold font-mono text-white">{{ cert.certificate_id }}</div>
+                <small class="text-muted">Issued {{ cert.issue_timestamp|date:"M d, Y" }} &bull; v{{ cert.version }}</small>
+              </div>
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'integrity:download_certificate_pdf' cert.id %}" class="btn btn-outline-primary" title="Download PDF with Watermark & QR">
+                  <i class="bi bi-download"></i> PDF
+                </a>
+                <a href="{% url 'integrity:public_verify_certificate' cert.verification_code %}" target="_blank" class="btn btn-outline-secondary" title="Public Verification Link">
+                  <i class="bi bi-qr-code"></i>
+                </a>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-center py-4 text-muted">
+            <i class="bi bi-file-earmark-lock fs-2 d-block mb-2"></i>
+            <p class="small mb-0">No official accreditation certificates issued yet.<br>Certificates are issued automatically upon HOD benefit approval.</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // 1. Monthly Progression Chart (Dark Theme Palette)
+  const trendCtx = document.getElementById('monthlyTrendChart');
+  if (trendCtx) {
+    const labels = {{ monthly_trend.labels|safe }};
+    const data = {{ monthly_trend.data|safe }};
+    const minRule = Number("{{ min_attendance_rule|default:85 }}") || 85;
+    new Chart(trendCtx, {
+      type: 'line',
+      data: {
+        labels: labels.length ? labels : ['Current'],
+        datasets: [{
+          label: 'Overall Attendance %',
+          data: data.length ? data : [Number("{{ attendance_percentage|default:0 }}") || 0],
+          borderColor: '#3B82F6',
+          backgroundColor: 'rgba(59, 130, 246, 0.16)',
+          tension: 0.3,
+          fill: true,
+          pointBackgroundColor: '#22D3EE',
+          pointBorderColor: '#3B82F6',
+          pointRadius: 4,
+        }, {
+          label: minRule + '% Minimum Requirement',
+          data: (labels.length ? labels : ['Current']).map(() => minRule),
+          borderColor: '#FF8982',
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            labels: { color: '#94A3B8' }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#94A3B8' },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: '#94A3B8',
+              callback: v => v + '%'
+            },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          }
+        }
+      }
+    });
+  }
+
+  // 2. What-If Attendance Simulator (Dynamic, non-persistent projection)
+  const simCard = document.getElementById('whatIfSimulatorCard');
+  const runBtn = document.getElementById('runSimulationBtn');
+  const attendInput = document.getElementById('simAttend');
+  const missInput = document.getElementById('simMiss');
+  const errBox = document.getElementById('simValidationError');
+  const pctDisplay = document.getElementById('projectedPctDisplay');
+  const statusBadge = document.getElementById('projectedStatusBadge');
+  const plannedSummary = document.getElementById('simPlannedSummary');
+  const noteDisplay = document.getElementById('projectedNoteDisplay');
+
+  function parseNonNegativeWholeNumber(rawValue, label) {
+    const trimmed = String(rawValue === null || rawValue === undefined ? '' : rawValue).trim();
+    if (trimmed === '') {
+      return { valid: false, error: label + ' cannot be empty. Enter a whole number (0 or higher).' };
+    }
+    if (!/^\d+$/.test(trimmed)) {
+      return { valid: false, error: label + ' must be a non-negative whole number (no decimals or negative values).' };
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isSafeInteger(parsed) || parsed < 0) {
+      return { valid: false, error: label + ' is invalid.' };
+    }
+    if (parsed > 1000) {
+      return { valid: false, error: label + ' cannot exceed 1000 upcoming classes.' };
+    }
+    return { valid: true, value: parsed };
+  }
+
+  function runSimulation() {
+    if (!simCard || !pctDisplay || !noteDisplay) return;
+
+    const attCheck = parseNonNegativeWholeNumber(attendInput.value, 'Upcoming Classes Attended');
+    if (!attCheck.valid) {
+      errBox.textContent = attCheck.error;
+      errBox.classList.remove('d-none');
+      return;
+    }
+    const missCheck = parseNonNegativeWholeNumber(missInput.value, 'Upcoming Classes Missed');
+    if (!missCheck.valid) {
+      errBox.textContent = missCheck.error;
+      errBox.classList.remove('d-none');
+      return;
+    }
+
+    errBox.classList.add('d-none');
+    errBox.textContent = '';
+
+    const curAttended = Number(simCard.dataset.currentAttended) || 0;
+    const curConducted = Number(simCard.dataset.currentConducted) || 0;
+    const minPct = Number(simCard.dataset.minPct) || 85;
+    const healthyPct = Number(simCard.dataset.healthyPct) || 90;
+    const p = minPct / 100.0;
+
+    const X = attCheck.value;
+    const Y = missCheck.value;
+    const newAttended = curAttended + X;
+    const newConducted = curConducted + X + Y;
+
+    const currentPctText = curConducted > 0 ? ((curAttended / curConducted) * 100).toFixed(2) + '%' : '100.00%';
+    let rawPct = 100.0;
+    if (newConducted > 0) {
+      rawPct = (newAttended / newConducted) * 100.0;
+    }
+    const formattedPct = rawPct.toFixed(2) + '%';
+
+    pctDisplay.textContent = formattedPct;
+    plannedSummary.innerHTML =
+      'Current: <strong class="text-white">' + currentPctText + '</strong> &bull; ' +
+      'Planned: <strong class="text-white">+' + X + ' attended, +' + Y + ' missed</strong> &bull; ' +
+      'Req: <strong class="text-white">' + minPct + '%</strong>';
+
+    if (newConducted === 0) {
+      pctDisplay.className = 'fs-3 font-headline fw-bold text-primary tabular-nums mt-1';
+      statusBadge.className = 'badge bg-info-subtle text-info';
+      statusBadge.textContent = 'No Sessions Conducted';
+      noteDisplay.innerHTML = '<span class="text-muted">No conducted or planned classes yet.</span>';
+      return;
+    }
+
+    const ratio = newAttended / newConducted;
+    if (ratio >= p) {
+      const rawMargin = (newAttended / p) - newConducted;
+      const maxSafeMissed = Math.max(0, Math.floor(Number(rawMargin.toFixed(9))));
+
+      if (rawPct >= healthyPct) {
+        pctDisplay.className = 'fs-3 font-headline fw-bold text-success tabular-nums mt-1';
+        statusBadge.className = 'badge bg-success-subtle text-success';
+        statusBadge.textContent = 'Healthy Attendance';
+      } else {
+        pctDisplay.className = 'fs-3 font-headline fw-bold text-info tabular-nums mt-1';
+        statusBadge.className = 'badge bg-info-subtle text-info';
+        statusBadge.textContent = 'Meets College Requirement';
+      }
+
+      noteDisplay.innerHTML =
+        '<span class="text-success"><i class="bi bi-check-circle me-1"></i> Above ' + minPct + '% requirement. ' +
+        'You can safely miss up to <strong>' + maxSafeMissed + '</strong> additional upcoming class' + (maxSafeMissed === 1 ? '' : 'es') + '.</span>';
+    } else {
+      const rawNeeded = ((p * newConducted) - newAttended) / (1.0 - p);
+      const classesNeeded = Math.max(1, Math.ceil(Number(rawNeeded.toFixed(9))));
+
+      pctDisplay.className = 'fs-3 font-headline fw-bold text-danger tabular-nums mt-1';
+      statusBadge.className = 'badge bg-danger-subtle text-danger';
+      statusBadge.textContent = 'Attendance Shortage';
+
+      noteDisplay.innerHTML =
+        '<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i> Below ' + minPct + '% requirement (' + newAttended + '/' + newConducted + '). ' +
+        'Attend the next <strong>' + classesNeeded + '</strong> consecutive class' + (classesNeeded === 1 ? '' : 'es') + ' to reach ' + minPct + '%.</span>';
+    }
+  }
+
+  if (runBtn) {
+    runBtn.addEventListener('click', runSimulation);
+    [attendInput, missInput].forEach(function (inp) {
+      if (inp) {
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runSimulation();
+          }
+        });
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

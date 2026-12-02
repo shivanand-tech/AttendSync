@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Import Participant Roster — {{ event.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="mb-4">
+    <a href="{% url 'events:event_detail' event.id %}" class="text-decoration-none text-muted small">
+      <i class="bi bi-arrow-left me-1"></i> Back to {{ event.code }} Dossier
+    </a>
+    <h3 class="fw-bold mt-2 mb-1">Upload Participant Roster</h3>
+    <p class="text-muted mb-0">Import participant list from PDF, Excel (.xlsx), or CSV files for <strong>{{ event.name }}</strong>.</p>
+  </div>
+
+  <div class="row g-4 justify-content-center">
+    <div class="col-12 col-lg-8">
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+          <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger mb-4">
+                {% for err in form.non_field_errors %}
+                  <div><i class="bi bi-exclamation-circle me-1"></i> {{ err }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Select Document or Spreadsheet <span class="text-danger">*</span></label>
+              {{ form.file }}
+              {% if form.file.errors %}
+                <div class="text-danger small mt-1">{{ form.file.errors.0 }}</div>
+              {% endif %}
+              <div class="form-text">
+                Supported formats: <strong>.pdf, .xlsx, .csv</strong> (Max file size: 10MB).
+              </div>
+            </div>
+
+            <!-- Advanced Mapping Toggle (Optional) -->
+            <div class="accordion mb-4" id="mappingAccordion">
+              <div class="accordion-item border rounded">
+                <h2 class="accordion-header" id="headingMap">
+                  <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseMap">
+                    <span class="small fw-semibold"><i class="bi bi-sliders me-1"></i> Advanced: Custom Column Index Mapping (Optional)</span>
+                  </button>
+                </h2>
+                <div id="collapseMap" class="accordion-collapse collapse" data-bs-parent="#mappingAccordion">
+                  <div class="accordion-body bg-light small">
+                    <p class="text-muted mb-3">
+                      By default, AttendSync automatically detects column headers (e.g. "USN", "Roll No", "Student Name"). If your spreadsheet has non-standard column layouts, you can manually specify 0-based column indices:
+                    </p>
+                    <div class="row g-3">
+                      <div class="col-6">
+                        <label class="form-label fw-semibold">USN Column Index</label>
+                        {{ form.custom_usn_col }}
+                        <div class="form-text">0 for column A, 1 for column B, etc.</div>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label fw-semibold">Name Column Index</label>
+                        {{ form.custom_name_col }}
+                        <div class="form-text">0 for column A, 1 for column B, etc.</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+              <a href="{% url 'events:event_detail' event.id %}" class="btn btn-outline-secondary">Cancel</a>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-arrow-up-circle me-1"></i> Upload &amp; Generate Preview
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side Guide -->
+    <div class="col-12 col-lg-4">
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-shield-check text-success me-2"></i> Security &amp; Extraction Engine
+        </div>
+        <div class="card-body small text-muted">
+          <ul class="ps-3 mb-0">
+            <li class="mb-2"><strong>PyMuPDF Engine:</strong> Extracts digital table structures and multi-column participant lines from PDF documents.</li>
+            <li class="mb-2"><strong>Scanned PDF Detection:</strong> Scanned image PDFs without selectable text are flagged for optical character recognition (OCR).</li>
+            <li class="mb-2"><strong>OpenPyXL Sandbox:</strong> Evaluates spreadsheets in pure data mode; formula injection vectors (`=`, `+`, `-`, `@`) are stripped.</li>
+            <li class="mb-2"><strong>USN Priority Match:</strong> Students are strictly matched by USN against enrolled database records. Names are secondary for verification.</li>
+            <li><strong>Preview First:</strong> Uploaded rosters are never committed blindly. You will review a diagnostic preview before committing.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

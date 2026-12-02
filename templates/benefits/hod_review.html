@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}HOD Review: {{ ticket.ticket_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'benefits:hod_ticket_list' %}">Benefit Approvals</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">HOD Review</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <h1 class="h3 font-headline fw-bold text-white mb-0">HOD Review &bull; <span class="font-mono text-info">{{ ticket.ticket_number }}</span></h1>
+        {% if ticket.is_late_submission %}
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Late Submission Exception</span>
+        {% endif %}
+      </div>
+      <p class="text-muted mb-0">Evaluate student claim, evidence, and faculty recommendation before authorizing attendance adjustments.</p>
+    </div>
+    <a href="{% url 'benefits:hod_ticket_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to HOD Approvals
+    </a>
+  </div>
+
+  <div class="row g-4">
+    <!-- Dossier & Evidence -->
+    <div class="col-12 col-lg-7">
+      <!-- Student & Claim Summary -->
+      <div class="card mb-4">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-person-lines-fill text-primary me-2"></i> Applicant Dossier
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <span class="text-muted small d-block">Student</span>
+              <span class="fw-bold text-white">{{ ticket.student.full_name }}</span> <span class="font-mono text-info">({{ ticket.student.usn }})</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted small d-block">Department &amp; Semester</span>
+              <span class="text-white">{{ ticket.student.department.name }} &bull; Sem {{ ticket.student.semester }}-{{ ticket.student.section }}</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted small d-block">Category</span>
+              <span class="fw-semibold text-white">{{ ticket.category.name }}</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted small d-block">Claimed Dates</span>
+              <span class="fw-semibold text-white tabular-nums">{{ ticket.start_date|date:"d M Y" }} &rarr; {{ ticket.end_date|date:"d M Y" }}</span>
+              <span class="badge bg-secondary-subtle text-secondary ms-1 tabular-nums">{{ ticket.total_days }} day{{ ticket.total_days|pluralize }}</span>
+            </div>
+            <div class="col-12">
+              <span class="text-muted small d-block">Event / Institution</span>
+              <div class="fw-semibold text-white">{{ ticket.title }}</div>
+              <div class="small text-muted">{{ ticket.organization_or_institution|default:"N/A" }}</div>
+            </div>
+            <div class="col-12">
+              <span class="text-muted small d-block mb-1">Description</span>
+              <p class="small as-sim-box p-3 text-white mb-0">{{ ticket.description|linebreaksbr }}</p>
+            </div>
+          </div>
+
+          {% if ticket.late_submission_reason %}
+          <div class="alert alert-warning mb-0">
+            <strong>Late Submission Justification from Student:</strong>
+            <p class="small mb-0 mt-1">{{ ticket.late_submission_reason }}</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Supporting Documents -->
+      <div class="card mb-4">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-paperclip text-primary me-2"></i> Supporting Documentation ({{ documents|length }})
+        </div>
+        <div class="card-body p-0">
+          <ul class="list-group list-group-flush">
+            {% for doc in documents %}
+            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+              <div>
+                <div class="fw-semibold small text-white">{{ doc.original_filename }}</div>
+                <div class="small text-muted">{{ doc.get_document_type_display }} &bull; Version {{ doc.version }} &bull; Uploaded by {{ doc.uploaded_by.display_name|default:"Student" }}</div>
+              </div>
+              <a href="{% url 'benefits:ticket_document_download' doc.id %}" target="_blank" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-box-arrow-up-right me-1"></i> Inspect File
+              </a>
+            </li>
+            {% empty %}
+            <li class="list-group-item p-3 text-muted small">No documents uploaded.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <!-- Faculty Verification Remarks -->
+      <div class="card mb-4">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-person-check text-info me-2"></i> Faculty Verification Report
+        </div>
+        <div class="card-body">
+          {% if ticket.lecturer_recommendation %}
+            <div class="mb-2">
+              <span class="text-muted small d-block">Recommendation</span>
+              {% if ticket.lecturer_recommendation == 'RECOMMENDED' %}
+                <span class="badge bg-success-subtle text-success fs-6"><i class="bi bi-check-circle me-1"></i> Recommended for Approval</span>
+              {% elif ticket.lecturer_recommendation == 'NOT_RECOMMENDED' %}
+                <span class="badge bg-danger-subtle text-danger fs-6"><i class="bi bi-x-circle me-1"></i> Not Recommended</span>
+              {% else %}
+                <span class="badge bg-warning-subtle text-warning fs-6">Needs Clarification</span>
+              {% endif %}
+            </div>
+            <div class="mb-2">
+              <span class="text-muted small d-block">Verified By</span>
+              <span class="small text-white">{{ ticket.lecturer_reviewer.display_name }} &bull; {{ ticket.lecturer_reviewed_at|date:"d M Y, H:i" }}</span>
+            </div>
+            <div>
+              <span class="text-muted small d-block mb-1">Remarks</span>
+              <div class="small as-sim-box p-2 text-white">{{ ticket.lecturer_comments }}</div>
+            </div>
+          {% else %}
+            <div class="text-muted small">
+              <i class="bi bi-info-circle me-1"></i> Direct HOD review (no previous faculty review or faculty verification skipped by policy).
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: HOD Decision Form -->
+    <div class="col-12 col-lg-5">
+      <div class="card sticky-top" style="top: 80px;">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-shield-check text-primary me-2"></i> Department Head Authorization
+        </div>
+        <div class="card-body p-4">
+          <div class="alert alert-info small mb-4">
+            <i class="bi bi-gear-wide-connected me-1"></i> <strong>Automated Adjustment:</strong> Authorizing this benefit will automatically find conducted sessions during {{ ticket.start_date|date:"d M" }}&ndash;{{ ticket.end_date|date:"d M" }} and credit the student with Approved OD / Medical benefit.
+          </div>
+
+          <form method="post">
+            {% csrf_token %}
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Decision <span class="text-danger">*</span></label>
+              {% for choice in form.decision %}
+                <div class="form-check p-2 as-sim-box mb-2">
+                  {{ choice.tag }}
+                  <label class="form-check-label fw-medium small text-white ms-1" for="{{ choice.id_for_label }}">
+                    {{ choice.choice_label }}
+                  </label>
+                </div>
+              {% endfor %}
+            </div>
+
+            {% if ticket.is_late_submission or ticket.status == 'EXCEPTION_REVIEW' %}
+            <div class="form-check mb-3 p-2 bg-warning-subtle border border-warning-subtle rounded">
+              {{ form.grant_exception }}
+              <label class="form-check-label fw-semibold small" for="{{ form.grant_exception.id_for_label }}">
+                Authorize Special Policy Exception (Override Late Submission Deadline)
+              </label>
+            </div>
+            {% endif %}
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Decision Reason &amp; Order <span class="text-danger">*</span></label>
+              {{ form.reason }}
+              <div class="form-text text-muted">Mandatory justification recorded in the append-only audit trail and visible to the student.</div>
+            </div>
+
+            <div class="d-grid gap-2">
+              <button type="submit" class="btn btn-primary py-2">
+                <i class="bi bi-check2-circle me-1"></i> Record Official Decision
+              </button>
+              <a href="{% url 'benefits:hod_ticket_list' %}" class="btn btn-outline-secondary">
+                Cancel
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block title %}Participant Import History & Audit{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'events:event_list' %}">College Events</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Import History</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Participant Import History &amp; Audit</h1>
+      <p class="text-muted mb-0">Institutional audit log of all PDF, Excel, and CSV participant roster imports.</p>
+    </div>
+    <div>
+      <a href="{% url 'events:event_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-calendar-event me-1"></i> Events Catalog
+      </a>
+    </div>
+  </div>
+
+  <!-- Search Bar -->
+  <div class="card mb-4">
+    <div class="card-body p-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-12 col-md-10">
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Search by Batch ID, File Name, Event Code, or Event Title..." value="{{ query }}">
+          </div>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+          <button type="submit" class="btn btn-outline-primary">Search Audit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- History Table -->
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3">Batch ID</th>
+            <th>Event</th>
+            <th>File &amp; Hash</th>
+            <th>Metrics</th>
+            <th>Status</th>
+            <th>Certified</th>
+            <th>Uploaded By</th>
+            <th class="text-end pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in page_obj %}
+          <tr>
+            <td class="ps-3">
+              <span class="fw-bold font-mono text-info">{{ b.batch_id }}</span>
+            </td>
+            <td>
+              <div class="fw-semibold text-white">{{ b.event.name }}</div>
+              <div class="small font-mono text-muted">{{ b.event.code }}</div>
+            </td>
+            <td>
+              <div class="small fw-semibold text-white">{{ b.file_name }}</div>
+              <div class="small text-muted font-mono" style="font-size: 0.75rem;" title="{{ b.file_hash }}">
+                SHA: {{ b.file_hash|truncatechars:16 }}
+              </div>
+            </td>
+            <td class="tabular-nums">
+              <div class="small fw-medium text-white">{{ b.total_rows }} total row{{ b.total_rows|pluralize }}</div>
+              <div class="small text-success">{{ b.matched_count }} matched</div>
+              {% if b.name_mismatch_count %}<div class="small text-warning">{{ b.name_mismatch_count }} mismatches</div>{% endif %}
+              {% if b.not_found_count %}<div class="small text-danger">{{ b.not_found_count }} not in DB</div>{% endif %}
+            </td>
+            <td>
+              {% if b.processing_status == 'COMMITTED' %}
+                <span class="badge bg-success-subtle text-success">Committed</span>
+              {% elif b.processing_status == 'PARSED' %}
+                <span class="badge bg-warning-subtle text-warning">Preview Ready</span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary">{{ b.get_processing_status_display }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if b.is_certified %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-patch-check-fill me-1"></i>Certified</span>
+                <div class="small text-muted">by {{ b.certified_by.display_name }}</div>
+              {% else %}
+                <span class="text-muted small">Not certified</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="small fw-medium text-white">{{ b.uploaded_by.display_name }}</div>
+              <div class="small text-muted tabular-nums">{{ b.created_at|date:"d M Y, H:i" }}</div>
+            </td>
+            <td class="text-end pe-3">
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'events:event_detail' b.event.id %}" class="btn btn-outline-primary" title="View Event">
+                  <i class="bi bi-eye"></i>
+                </a>
+                <a href="{% url 'events:batch_file_download' b.batch_id %}" target="_blank" class="btn btn-outline-secondary" title="Download Source File">
+                  <i class="bi bi-download"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-muted">
+              <i class="bi bi-clock-history fs-1 d-block mb-3 text-secondary"></i>
+              <h5 class="text-white">No Import Batches Recorded</h5>
+              <p class="small mb-0">No participant lists have been imported yet.</p>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer py-3">
+      <nav aria-label="Page navigation">
+        <ul class="pagination pagination-sm justify-content-center mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}">Previous</a></li>
+          {% endif %}
+          <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+          {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}">Next</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

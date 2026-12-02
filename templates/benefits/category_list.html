@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}Benefit Categories & Rules{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:dashboard_router' %}">AttendSync</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Benefit Categories &amp; Rules</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Benefit Categories &amp; Policy Rules</h1>
+      <p class="text-muted mb-0">Configure non-hardcoded deadline rules, working day windows, verification requirements, and semester caps.</p>
+    </div>
+    <div>
+      <a href="{% url 'benefits:category_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-circle me-1"></i> Add Category
+      </a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3">Category Name &amp; Code</th>
+            <th>Type</th>
+            <th>Standard Deadline</th>
+            <th>Rule Calculation</th>
+            <th>Lecturer Check</th>
+            <th>Semester Cap</th>
+            <th>Status</th>
+            <th class="text-end pe-3">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cat in categories %}
+          <tr>
+            <td class="ps-3">
+              <div class="fw-bold text-white">{{ cat.name }}</div>
+              <div class="small font-mono text-info">{{ cat.code }}</div>
+            </td>
+            <td>
+              <span class="badge bg-secondary-subtle text-secondary">{{ cat.get_category_type_display }}</span>
+            </td>
+            <td class="tabular-nums">
+              <span class="fw-semibold text-white">{{ cat.standard_deadline_days }}</span> working days
+            </td>
+            <td>
+              <span class="badge bg-primary-subtle text-primary">{{ cat.get_deadline_rule_display }}</span>
+            </td>
+            <td>
+              {% if cat.requires_lecturer_verification %}
+                <span class="text-success small"><i class="bi bi-check-circle-fill me-1"></i>Required</span>
+              {% else %}
+                <span class="text-muted small"><i class="bi bi-dash-circle me-1"></i>Direct HOD</span>
+              {% endif %}
+            </td>
+            <td class="tabular-nums">
+              <span class="small text-white">{{ cat.max_days_allowed_per_semester }} days</span>
+            </td>
+            <td>
+              {% if cat.is_active %}
+                <span class="badge bg-success-subtle text-success">Active</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger">Inactive</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3">
+              <a href="{% url 'benefits:category_edit' cat.id %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-pencil me-1"></i> Edit Policy
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-muted">
+              <p>No benefit categories configured.</p>
+              <a href="{% url 'benefits:category_create' %}" class="btn btn-primary btn-sm">Create Default Categories</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

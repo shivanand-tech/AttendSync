@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% block title %}Provision New User{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0" style="max-width: 900px;">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'accounts:user_list' %}">User Accounts</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Provision User</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Provision New User Account</h1>
+      <p class="text-muted mb-0">Create students, faculty, or administrators with role-specific credential constraints.</p>
+    </div>
+    <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Directory
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="card-header py-3">
+      <h5 class="fw-bold mb-0 text-white"><i class="bi bi-person-plus text-primary me-2"></i>Account Credentials &amp; Role</h5>
+    </div>
+    <div class="card-body p-4">
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger py-2 mb-4 small">
+          {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Username <span class="text-danger">*</span></label>
+            {{ form.username }}
+            {% if form.username.errors %}
+              <div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text text-muted small">Unique login handle (e.g. USN for student or faculty tag).</div>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Full Name</label>
+            {{ form.full_name }}
+            {% if form.full_name.errors %}
+              <div class="text-danger small mt-1">{{ form.full_name.errors.0 }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Email Address</label>
+            {{ form.email }}
+            {% if form.email.errors %}
+              <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Assigned Role <span class="text-danger">*</span></label>
+            {{ form.role }}
+            {% if form.role.errors %}
+              <div class="text-danger small mt-1">{{ form.role.errors.0 }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label fw-semibold small">Department</label>
+            {{ form.department }}
+            {% if form.department.errors %}
+              <div class="text-danger small mt-1">{{ form.department.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12 col-md-4">
+            <label class="form-label fw-semibold small">Student USN</label>
+            {{ form.usn }}
+            {% if form.usn.errors %}
+              <div class="text-danger small mt-1">{{ form.usn.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text text-muted small">Required for Student accounts only.</div>
+          </div>
+
+          <div class="col-12 col-md-4">
+            <label class="form-label fw-semibold small">Faculty Employee ID</label>
+            {{ form.faculty_id }}
+            {% if form.faculty_id.errors %}
+              <div class="text-danger small mt-1">{{ form.faculty_id.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text text-muted small">Required for Faculty/Staff only.</div>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Initial Password <span class="text-danger">*</span></label>
+            {{ form.password }}
+            {% if form.password.errors %}
+              <div class="text-danger small mt-1">{{ form.password.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Confirm Initial Password <span class="text-danger">*</span></label>
+            {{ form.confirm_password }}
+            {% if form.confirm_password.errors %}
+              <div class="text-danger small mt-1">{{ form.confirm_password.errors.0 }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <div class="form-check">
+            {{ form.is_active }}
+            <label class="form-check-label fw-semibold small text-white" for="id_is_active">
+              Account Active &amp; Authorized to Sign In
+            </label>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+          <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Cancel</a>
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-check-lg me-1"></i> Create Account
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

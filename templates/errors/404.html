@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}404 Not Found{% endblock %}
+
+{% block content %}
+<div class="container text-center py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-7 col-lg-6">
+      <div class="card p-5 shadow-sm border-0">
+        <div class="text-secondary mb-3">
+          <i class="bi bi-compass fs-1" style="font-size: 4rem !important;"></i>
+        </div>
+        <h2 class="fw-bold text-dark">404 — Page Not Found</h2>
+        <p class="text-muted mt-2">
+          The requested URL does not exist or has been relocated within the AttendSync portal.
+        </p>
+        <div class="mt-4">
+          <a href="{% url 'core:dashboard_router' %}" class="btn btn-primary">
+            <i class="bi bi-house-door me-1"></i> Return to Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

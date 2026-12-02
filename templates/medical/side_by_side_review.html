@@ -1,0 +1,520 @@
+{% extends 'base.html' %}
+{% block title %}Medical Review — {{ document.document_id }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .viewer-viewport {
+    min-height: 650px;
+    max-height: 750px;
+    overflow: auto;
+    background-color: #2b2f3a;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0 0 8px 8px;
+  }
+  .viewer-content {
+    transition: transform 0.2s ease;
+    transform-origin: center center;
+    max-width: 100%;
+  }
+  .viewer-content img {
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    border-radius: 4px;
+    max-width: 100%;
+    height: auto;
+  }
+  .viewer-content iframe {
+    width: 100%;
+    height: 650px;
+    border: none;
+    background: #fff;
+  }
+  .unclear-badge {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    font-weight: 600;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+  }
+  .confidence-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Top Navigation & Action Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="text-decoration-none text-muted small">
+        <i class="bi bi-arrow-left me-1"></i> Back to Ticket {{ ticket.ticket_number }}
+      </a>
+      <div class="d-flex align-items-center gap-2 mt-1">
+        <h3 class="fw-bold mb-0 font-monospace text-primary">{{ document.document_id }}</h3>
+        <span class="badge bg-secondary-subtle text-secondary border">v{{ document.version }}</span>
+        {% if document.is_latest %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle">Current Version</span>
+        {% endif %}
+        <span class="badge {% if document.human_verification_status == 'VERIFIED' %}bg-success{% elif document.human_verification_status == 'REJECTED' %}bg-danger{% elif document.human_verification_status == 'CLARIFICATION_REQUESTED' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+          {{ document.get_human_verification_status_display }}
+        </span>
+      </div>
+      <p class="text-muted small mb-0">
+        {{ document.get_document_type_display }} &bull; Student: <strong>{{ document.student.user.full_name }}</strong> ({{ document.student.usn }}) &bull; Uploaded {{ document.uploaded_at|date:"d M Y, H:i" }}
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'medical:download_transcription_pdf' document.document_id %}" target="_blank" class="btn btn-outline-primary">
+        <i class="bi bi-file-earmark-pdf me-1"></i> Download Typeset PDF
+      </a>
+      {% if can_edit %}
+        <form method="post" action="{% url 'medical:retry_ocr' document.document_id %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary" title="Rerun OCR extraction">
+            <i class="bi bi-arrow-repeat me-1"></i> Retry OCR
+          </button>
+        </form>
+      {% endif %}
+      <a href="{% url 'medical:document_upload' ticket.id %}" class="btn btn-outline-secondary">
+        <i class="bi bi-cloud-arrow-up me-1"></i> Upload New Version
+      </a>
+    </div>
+  </div>
+
+  <!-- Disclaimer & Medical Policy Banner -->
+  <div class="alert alert-warning d-flex align-items-center justify-content-between py-2 px-3 mb-3 shadow-sm">
+    <div class="d-flex align-items-center gap-2 small">
+      <i class="bi bi-exclamation-triangle-fill fs-5 text-warning"></i>
+      <div>
+        <strong>Mandatory Regulatory Notice:</strong> AI-assisted transcription tool only — not a clinical diagnosis or official medical record. Final attendance benefit approval requires certified human verification by authorized college personnel.
+      </div>
+    </div>
+    <div class="d-none d-md-block text-end small font-monospace text-muted">
+      Hash: {{ document.file_hash|slice:":12" }}...
+    </div>
+  </div>
+
+  <!-- Side-by-Side Workspace Layout -->
+  <div class="row g-3">
+    <!-- LEFT PANE: Original Scanned Evidence Viewer -->
+    <div class="col-12 col-xl-6">
+      <div class="card shadow-sm border-0 h-100">
+        <!-- Viewer Controls Header -->
+        <div class="card-header bg-dark text-white py-2 px-3 d-flex flex-wrap justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-file-earmark-medical-fill text-info"></i>
+            <span class="small fw-bold">Original Evidence Scan</span>
+            <span class="badge bg-secondary font-monospace small">{{ document.original_filename }}</span>
+          </div>
+
+          <!-- Zoom & Rotation Controls -->
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-light" id="btnZoomOut" title="Zoom Out">
+              <i class="bi bi-zoom-out"></i>
+            </button>
+            <button type="button" class="btn btn-outline-light" id="btnZoomReset" title="Reset">
+              100%
+            </button>
+            <button type="button" class="btn btn-outline-light" id="btnZoomIn" title="Zoom In">
+              <i class="bi bi-zoom-in"></i>
+            </button>
+            <button type="button" class="btn btn-outline-light" id="btnRotate" title="Rotate Clockwise">
+              <i class="bi bi-arrow-clockwise"></i> Rotate
+            </button>
+            <a href="{% url 'medical:serve_original_scan' document.document_id %}" target="_blank" class="btn btn-outline-light" title="Open Raw File">
+              <i class="bi bi-box-arrow-up-right"></i>
+            </a>
+          </div>
+        </div>
+
+        <!-- Viewport -->
+        <div class="viewer-viewport p-3" id="viewerContainer">
+          <div class="viewer-content" id="viewerTarget">
+            {% if document.is_pdf %}
+              <iframe src="{% url 'medical:serve_original_scan' document.document_id %}#toolbar=0" id="docFrame"></iframe>
+            {% else %}
+              <img src="{% url 'medical:serve_original_scan' document.document_id %}" alt="Original Medical Evidence" id="docImage">
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card-footer bg-light py-2 px-3 d-flex justify-content-between align-items-center small text-muted">
+          <span>
+            <i class="bi bi-lock-fill text-secondary me-1"></i> Private Immutable Storage: The original file cannot be altered.
+          </span>
+          <span>Size: {{ document.file_size|filesizeformat }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANE: OCR Extraction, Human Corrections & Verification -->
+    <div class="col-12 col-xl-6">
+      <div class="card shadow-sm border-0 h-100 d-flex flex-column">
+        <!-- OCR Metadata & Confidence Bar -->
+        <div class="card-header bg-white py-2 px-3 d-flex flex-wrap justify-content-between align-items-center border-bottom">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge {% if document.ocr_status == 'COMPLETED' %}bg-success{% elif document.ocr_status == 'LOW_CONFIDENCE' %}bg-warning text-dark{% elif document.ocr_status == 'FAILED' %}bg-danger{% else %}bg-secondary{% endif %}">
+              {{ document.get_ocr_status_display }}
+            </span>
+            <span class="small text-muted font-monospace">{{ document.ocr_provider }}</span>
+          </div>
+
+          <div class="d-flex align-items-center gap-2">
+            <span class="small text-muted">OCR Confidence:</span>
+            <span class="confidence-pill {% if document.ocr_confidence >= 80 %}bg-success-subtle text-success{% elif document.ocr_confidence >= 60 %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %} border">
+              {{ document.ocr_confidence }}%
+            </span>
+            {% if document.has_unclear_tokens %}
+              <span class="unclear-badge"><i class="bi bi-question-circle me-1"></i>[Unclear] Tokens Found</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Scrollable Tabbed Content Area -->
+        <div class="card-body p-3 overflow-auto" style="max-height: 600px;">
+          <!-- Tabs for Structured Fields vs Verbatim Raw Text vs Audit Logs -->
+          <ul class="nav nav-pills nav-fill mb-3 small" id="reviewTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="fields-tab" data-bs-toggle="pill" data-bs-target="#fields-pane" type="button" role="tab">
+                <i class="bi bi-ui-checks me-1"></i> Structured Fields &amp; Corrections
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="raw-tab" data-bs-toggle="pill" data-bs-target="#raw-pane" type="button" role="tab">
+                <i class="bi bi-card-text me-1"></i> Verbatim OCR Text
+              </button>
+            </li>
+            {% if can_edit %}
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="audit-tab" data-bs-toggle="pill" data-bs-target="#audit-pane" type="button" role="tab">
+                <i class="bi bi-shield-check me-1"></i> Access Logs
+              </button>
+            </li>
+            {% endif %}
+          </ul>
+
+          <div class="tab-content" id="reviewTabsContent">
+            <!-- TAB 1: Structured Clinical Fields & Correction Form -->
+            <div class="tab-pane fade show active" id="fields-pane" role="tabpanel">
+              {% if can_edit %}
+                <form method="post" action="{% url 'medical:save_corrections' document.document_id %}">
+                  {% csrf_token %}
+                  
+                  <div class="row g-2 mb-2">
+                    <div class="col-12 col-md-6">
+                      <label class="form-label small fw-semibold mb-1">
+                        Patient / Student Name
+                        {% if document.patient_name_confidence %}
+                          <span class="badge bg-light text-muted border ms-1">{{ document.patient_name_confidence }}% conf</span>
+                        {% endif %}
+                      </label>
+                      {{ correction_form.patient_name }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                      <label class="form-label small fw-semibold mb-1">Document / Slip Date</label>
+                      {{ correction_form.document_date }}
+                    </div>
+                  </div>
+
+                  <div class="row g-2 mb-2">
+                    <div class="col-12 col-md-6">
+                      <label class="form-label small fw-semibold mb-1">
+                        Consulting Physician
+                        {% if document.doctor_name_confidence %}
+                          <span class="badge bg-light text-muted border ms-1">{{ document.doctor_name_confidence }}% conf</span>
+                        {% endif %}
+                      </label>
+                      {{ correction_form.doctor_name }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                      <label class="form-label small fw-semibold mb-1">
+                        Hospital / Clinic
+                        {% if document.hospital_confidence %}
+                          <span class="badge bg-light text-muted border ms-1">{{ document.hospital_confidence }}% conf</span>
+                        {% endif %}
+                      </label>
+                      {{ correction_form.hospital_or_clinic }}
+                    </div>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">
+                      Diagnosis / Clinical Findings (Strictly Verbatim)
+                    </label>
+                    {{ correction_form.diagnosis_wording }}
+                    <div class="form-text text-muted small">
+                      Do not guess illegible medical terminology. Use <code>[Unclear]</code> where handwriting is illegible.
+                    </div>
+                  </div>
+
+                  <div class="row g-2 mb-2">
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold mb-1">Recommended Rest Start</label>
+                      {{ correction_form.recommended_rest_start }}
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold mb-1">Recommended Rest End</label>
+                      {{ correction_form.recommended_rest_end }}
+                    </div>
+                  </div>
+
+                  <div class="row g-2 mb-2">
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold mb-1">Hospital Admission Date</label>
+                      {{ correction_form.admission_date }}
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold mb-1">Hospital Discharge Date</label>
+                      {{ correction_form.discharge_date }}
+                    </div>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Prescribed Medications (Transcribed)</label>
+                    {{ correction_form.medications_wording }}
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold mb-1">Verified Full Transcription Text</label>
+                    {{ correction_form.final_transcription_text }}
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <span class="small text-muted">
+                      {% if document.has_corrections %}
+                        <i class="bi bi-check2-all text-success me-1"></i> Human overrides recorded
+                      {% else %}
+                        <i class="bi bi-pencil me-1"></i> Raw OCR values active
+                      {% endif %}
+                    </span>
+                    <button type="submit" class="btn btn-sm btn-primary">
+                      <i class="bi bi-save me-1"></i> Save Corrections &amp; Update PDF
+                    </button>
+                  </div>
+                </form>
+              {% else %}
+                <!-- Read-only view for student -->
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered small mb-0">
+                    <tbody>
+                      <tr>
+                        <th class="bg-light" style="width: 35%;">Patient Name</th>
+                        <td class="fw-semibold">{{ document.patient_name|default:"[Unclear]" }}</td>
+                      </tr>
+                      <tr>
+                        <th class="bg-light">Document Date</th>
+                        <td>{{ document.document_date|date:"d M Y"|default:"Not specified" }}</td>
+                      </tr>
+                      <tr>
+                        <th class="bg-light">Doctor / Physician</th>
+                        <td>{{ document.doctor_name|default:"[Unclear]" }}</td>
+                      </tr>
+                      <tr>
+                        <th class="bg-light">Hospital / Clinic</th>
+                        <td>{{ document.hospital_or_clinic|default:"[Unclear]" }}</td>
+                      </tr>
+                      <tr>
+                        <th class="bg-light">Diagnosis Wording</th>
+                        <td>{{ document.diagnosis_wording|default:"[Unclear]" }}</td>
+                      </tr>
+                      <tr>
+                        <th class="bg-light">Recommended Rest</th>
+                        <td>
+                          {% if document.recommended_rest_start and document.recommended_rest_end %}
+                            {{ document.recommended_rest_start|date:"d M Y" }} to {{ document.recommended_rest_end|date:"d M Y" }}
+                          {% else %}
+                            Not specified
+                          {% endif %}
+                        </td>
+                      </tr>
+                      <tr>
+                        <th class="bg-light">Admission / Discharge</th>
+                        <td>
+                          {% if document.admission_date %}
+                            Admitted: {{ document.admission_date|date:"d M Y" }}
+                            {% if document.discharge_date %}&bull; Discharged: {{ document.discharge_date|date:"d M Y" }}{% endif %}
+                          {% else %}
+                            Outpatient consultation
+                          {% endif %}
+                        </td>
+                      </tr>
+                      <tr>
+                        <th class="bg-light">Doctor Stamp/Signature</th>
+                        <td>
+                          {% if document.signature_stamp_detected %}
+                            <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i>Visual Stamp/Signature Detected</span>
+                          {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary">None clearly detected</span>
+                          {% endif %}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              {% endif %}
+            </div>
+
+            <!-- TAB 2: Verbatim Raw Text -->
+            <div class="tab-pane fade" id="raw-pane" role="tabpanel">
+              <div class="bg-light border rounded p-3 font-monospace small" style="white-space: pre-wrap; max-height: 400px; overflow-y: auto;">
+                {{ document.raw_extracted_text|default:"No verbatim text extracted." }}
+              </div>
+              <div class="mt-2 text-muted small">
+                <i class="bi bi-info-circle me-1"></i> Direct verbatim OCR output. Illegible words are honestly marked with <code>[Unclear]</code>.
+              </div>
+            </div>
+
+            <!-- TAB 3: Access Audit Log -->
+            {% if can_edit %}
+            <div class="tab-pane fade" id="audit-pane" role="tabpanel">
+              <div class="table-responsive">
+                <table class="table table-sm table-striped small mb-0">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>User</th>
+                      <th>Action</th>
+                      <th>IP</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for log in access_logs %}
+                      <tr>
+                        <td>{{ log.timestamp|date:"d M H:i" }}</td>
+                        <td>{{ log.user.display_name|default:"System" }}</td>
+                        <td><span class="badge bg-secondary-subtle text-secondary">{{ log.get_action_display }}</span></td>
+                        <td class="font-monospace text-muted">{{ log.ip_address|default:"-" }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr>
+                        <td colspan="4" class="text-center text-muted py-2">No prior access logs recorded.</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Human Verification Decision Section (Staff Reviewers Only) -->
+        {% if can_edit %}
+          <div class="card-footer bg-light p-3 border-top mt-auto">
+            <h6 class="fw-bold mb-2">
+              <i class="bi bi-shield-check text-primary me-1"></i>Human Verification Decision
+            </h6>
+            <form method="post" action="{% url 'medical:verify_document' document.document_id %}">
+              {% csrf_token %}
+              <div class="row g-2 mb-2">
+                <div class="col-12 col-md-5">
+                  <label class="form-label small fw-semibold mb-1">Decision Status</label>
+                  {{ verification_form.verification_status }}
+                </div>
+                <div class="col-12 col-md-7">
+                  <label class="form-label small fw-semibold mb-1">Official Review Remarks <span class="text-danger">*</span></label>
+                  {{ verification_form.verification_notes }}
+                </div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-2">
+                <span class="small text-muted">
+                  {% if document.verified_by %}
+                    Last evaluated by <strong>{{ document.verified_by.display_name }}</strong> on {{ document.verified_at|date:"d M Y, H:i" }}
+                  {% else %}
+                    Pending human verification
+                  {% endif %}
+                </span>
+                <button type="submit" class="btn btn-sm btn-success px-3">
+                  <i class="bi bi-check-circle me-1"></i> Submit Human Decision
+                </button>
+              </div>
+            </form>
+          </div>
+        {% else %}
+          <!-- Student status banner -->
+          <div class="card-footer bg-light p-3 border-top mt-auto small">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <strong>Verification Status:</strong>
+                <span class="badge {% if document.human_verification_status == 'VERIFIED' %}bg-success{% elif document.human_verification_status == 'REJECTED' %}bg-danger{% elif document.human_verification_status == 'CLARIFICATION_REQUESTED' %}bg-warning text-dark{% else %}bg-secondary{% endif %} ms-1">
+                  {{ document.get_human_verification_status_display }}
+                </span>
+              </div>
+              {% if document.verified_at %}
+                <span class="text-muted">Verified {{ document.verified_at|date:"d M Y" }}</span>
+              {% endif %}
+            </div>
+            {% if document.verification_notes %}
+              <div class="mt-2 text-muted fst-italic">
+                "{{ document.verification_notes }}"
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function() {
+    let scale = 1.0;
+    let rotation = 0;
+    const target = document.getElementById('viewerTarget');
+    const btnIn = document.getElementById('btnZoomIn');
+    const btnOut = document.getElementById('btnZoomOut');
+    const btnReset = document.getElementById('btnZoomReset');
+    const btnRotate = document.getElementById('btnRotate');
+
+    function updateTransform() {
+      if (target) {
+        target.style.transform = `scale(${scale}) rotate(${rotation}deg)`;
+      }
+    }
+
+    if (btnIn) {
+      btnIn.addEventListener('click', function() {
+        if (scale < 3.0) {
+          scale += 0.2;
+          updateTransform();
+        }
+      });
+    }
+
+    if (btnOut) {
+      btnOut.addEventListener('click', function() {
+        if (scale > 0.4) {
+          scale -= 0.2;
+          updateTransform();
+        }
+      });
+    }
+
+    if (btnReset) {
+      btnReset.addEventListener('click', function() {
+        scale = 1.0;
+        rotation = 0;
+        updateTransform();
+      });
+    }
+
+    if (btnRotate) {
+      btnRotate.addEventListener('click', function() {
+        rotation = (rotation + 90) % 360;
+        updateTransform();
+      });
+    }
+  })();
+</script>
+{% endblock %}

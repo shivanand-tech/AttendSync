@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% block title %}Verify Ticket {{ ticket.ticket_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'benefits:lecturer_ticket_list' %}">Verification Queue</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Task Review</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Faculty Verification &bull; <span class="font-mono text-info">{{ ticket.ticket_number }}</span></h1>
+      <p class="text-muted mb-0">Verify attendance benefit claim before routing to Department Head for final decision.</p>
+    </div>
+    <a href="{% url 'benefits:lecturer_ticket_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Verification Queue
+    </a>
+  </div>
+
+  <div class="row g-4">
+    <!-- Application Details & Evidence -->
+    <div class="col-12 col-lg-7">
+      <div class="card mb-4">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-info-circle text-primary me-2"></i> Student Claim Details
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <span class="text-muted small d-block">Student</span>
+              <span class="fw-bold text-white">{{ ticket.student.full_name }}</span> <span class="font-mono text-info">({{ ticket.student.usn }})</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted small d-block">Cohort</span>
+              <span class="text-white">Dept {{ ticket.student.department.code }} &bull; Sem {{ ticket.student.semester }}-{{ ticket.student.section }}</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted small d-block">Category</span>
+              <span class="badge bg-secondary-subtle text-secondary">{{ ticket.category.name }}</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted small d-block">Claimed Dates</span>
+              <span class="fw-semibold text-white tabular-nums">{{ ticket.start_date|date:"d M Y" }} to {{ ticket.end_date|date:"d M Y" }}</span>
+              <span class="small text-muted tabular-nums">({{ ticket.total_days }} days)</span>
+            </div>
+            <div class="col-12">
+              <span class="text-muted small d-block">Title &amp; Organizing Body</span>
+              <div class="fw-semibold text-white">{{ ticket.title }}</div>
+              <div class="small text-muted">{{ ticket.organization_or_institution|default:"N/A" }}</div>
+            </div>
+            <div class="col-12">
+              <span class="text-muted small d-block mb-1">Student Description</span>
+              <p class="small as-sim-box p-3 text-white mb-0">{{ ticket.description|linebreaksbr }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Uploaded Documents Preview -->
+      <div class="card mb-4">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-paperclip text-primary me-2"></i> Supporting Evidence ({{ documents|length }})
+        </div>
+        <div class="card-body p-0">
+          <ul class="list-group list-group-flush">
+            {% for doc in documents %}
+            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+              <div>
+                <div class="fw-semibold small text-white">{{ doc.original_filename }}</div>
+                <div class="small text-muted">{{ doc.get_document_type_display }} &bull; v{{ doc.version }} &bull; Uploaded {{ doc.uploaded_at|date:"d M Y" }}</div>
+              </div>
+              <a href="{% url 'benefits:ticket_document_download' doc.id %}" target="_blank" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-eye me-1"></i> Inspect Evidence
+              </a>
+            </li>
+            {% empty %}
+            <li class="list-group-item p-3 text-muted small">No documents attached.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Verification Form -->
+    <div class="col-12 col-lg-5">
+      <div class="card">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-check2-square text-success me-2"></i> Faculty Verification Action
+        </div>
+        <div class="card-body p-4">
+          <form method="post">
+            {% csrf_token %}
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Recommendation <span class="text-danger">*</span></label>
+              {% for choice in form.recommendation %}
+                <div class="form-check p-2 as-sim-box mb-2">
+                  {{ choice.tag }}
+                  <label class="form-check-label fw-medium small text-white ms-1" for="{{ choice.id_for_label }}">
+                    {{ choice.choice_label }}
+                  </label>
+                </div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Faculty Verification Remarks <span class="text-danger">*</span></label>
+              {{ form.comments }}
+              <div class="form-text text-muted">State whether session syllabus, test/assignment, or lab requirement is accommodated.</div>
+            </div>
+
+            <div class="d-grid gap-2">
+              <button type="submit" class="btn btn-primary py-2">
+                <i class="bi bi-send me-1"></i> Submit Verification
+              </button>
+              <a href="{% url 'benefits:lecturer_ticket_list' %}" class="btn btn-outline-secondary">
+                Cancel
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

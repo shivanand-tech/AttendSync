@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Class Sections{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:dashboard_router' %}">Academic Control</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Class Sections</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Class Sections &amp; Cohorts</h1>
+      <p class="text-muted mb-0">Departmental class batches, enrolled student counts, and course teaching allocations.</p>
+    </div>
+    <a href="{% url 'academic:section_create' %}" class="btn btn-primary btn-sm">
+      <i class="bi bi-plus-circle-fill me-1"></i> Create Class Section
+    </a>
+  </div>
+
+  <div class="row g-4">
+    {% for sec in sections %}
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="as-kpi-card as-kpi-accent-primary h-100 p-4">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h5 class="fw-bold text-white mb-0">{{ sec.display_name }}</h5>
+          <span class="badge bg-primary-subtle text-primary font-mono tabular-nums">{{ sec.academic_year }}</span>
+        </div>
+        <div class="text-muted small mb-3">
+          {{ sec.department.name }} &bull; Semester {{ sec.semester }} (Section {{ sec.section }})
+        </div>
+
+        <div class="row g-2 text-center py-2 as-sim-box mb-3">
+          <div class="col-6 border-end">
+            <div class="fs-4 font-headline fw-bold text-primary tabular-nums">{{ sec.student_count }}</div>
+            <div class="small text-muted">Enrolled Students</div>
+          </div>
+          <div class="col-6">
+            <div class="fs-4 font-headline fw-bold text-success tabular-nums">{{ sec.assignment_count }}</div>
+            <div class="small text-muted">Assigned Courses</div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+          <a href="{% url 'academic:section_detail' sec.pk %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-people me-1"></i> View Students &amp; Faculty
+          </a>
+          <a href="{% url 'academic:section_edit' sec.pk %}" class="btn btn-outline-secondary btn-sm" title="Edit Section">
+            <i class="bi bi-pencil"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <div class="card p-5 text-center text-muted">
+        <i class="bi bi-collection fs-1 d-block mb-2 text-secondary opacity-50"></i>
+        No class sections configured yet. Click 'Create Class Section' above to establish cohorts.
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

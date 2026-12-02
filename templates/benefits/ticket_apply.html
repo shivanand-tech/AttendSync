@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+{% block title %}New Benefit Application{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="mb-4">
+    <nav aria-label="Breadcrumb" class="as-breadcrumb">
+      <a href="{% url 'core:student_dashboard' %}">AttendSync</a>
+      <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+      <a href="{% url 'benefits:student_ticket_list' %}">My Applications</a>
+      <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+      <span class="text-primary">Apply for Benefit</span>
+    </nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h1 class="h3 font-headline fw-bold text-white mb-1">Submit Benefit / Leave Application</h1>
+        <p class="text-muted mb-0">Apply for On-Duty (OD) credit, medical absence excuse, or event attendance adjustment.</p>
+      </div>
+      <a href="{% url 'benefits:student_ticket_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to My Applications
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Form Card -->
+    <div class="col-12 col-lg-8">
+      <div class="card">
+        <div class="card-header py-3">
+          <h5 class="fw-bold mb-0 text-white"><i class="bi bi-file-earmark-plus text-primary me-2"></i>Application Details</h5>
+        </div>
+        <div class="card-body p-4">
+          <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger mb-4">
+                {% for err in form.non_field_errors %}
+                  <div><i class="bi bi-exclamation-circle me-1"></i> {{ err }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <!-- Linked College Event -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Registered College Event (Optional)</label>
+              {{ form.linked_event }}
+              <div class="form-text text-muted">If your participation was for a registered college event, select it to link with the official certified roster.</div>
+            </div>
+
+            <!-- Category & Type -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Benefit Category <span class="text-danger">*</span></label>
+              {{ form.category }}
+              {% if form.category.errors %}
+                <div class="text-danger small mt-1">{{ form.category.errors.0 }}</div>
+              {% endif %}
+              <div class="form-text text-muted">Choose the approved institutional category matching your claim.</div>
+            </div>
+
+            <!-- Title & Organization -->
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-7">
+                <label class="form-label fw-semibold">Event / Condition Title <span class="text-danger">*</span></label>
+                {{ form.title }}
+                {% if form.title.errors %}
+                  <div class="text-danger small mt-1">{{ form.title.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-12 col-md-5">
+                <label class="form-label fw-semibold">Organizing Body / Hospital</label>
+                {{ form.organization_or_institution }}
+                {% if form.organization_or_institution.errors %}
+                  <div class="text-danger small mt-1">{{ form.organization_or_institution.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Description -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Detailed Description <span class="text-danger">*</span></label>
+              {{ form.description }}
+              {% if form.description.errors %}
+                <div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Date Range -->
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Start Date <span class="text-danger">*</span></label>
+                {{ form.start_date }}
+                {% if form.start_date.errors %}
+                  <div class="text-danger small mt-1">{{ form.start_date.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">End Date <span class="text-danger">*</span></label>
+                {{ form.end_date }}
+                {% if form.end_date.errors %}
+                  <div class="text-danger small mt-1">{{ form.end_date.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Periods Affected -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Periods / Sessions Affected</label>
+              {{ form.periods_affected }}
+              <div class="form-text text-muted">e.g. "Full Day", "Periods 1, 2", or "Afternoon Labs". Leave blank if full day.</div>
+            </div>
+
+            <!-- Affected Subjects -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Impacted Subjects</label>
+              <div class="as-scroll-box p-3">
+                {% for sub in form.affected_subjects %}
+                  <div class="form-check mb-1">
+                    {{ sub.tag }}
+                    <label class="form-check-label small text-white" for="{{ sub.id_for_label }}">
+                      {{ sub.choice_label }}
+                    </label>
+                  </div>
+                {% empty %}
+                  <div class="text-muted small">No active semester subjects found.</div>
+                {% endfor %}
+              </div>
+              <div class="form-text text-muted">Select subjects occurring during your absence so subject lecturers can verify.</div>
+            </div>
+
+            <!-- Document Upload -->
+            <div class="as-sim-box p-3 mb-3">
+              <div class="fw-semibold text-white mb-2">Supporting Evidence Upload <span class="text-danger">*</span></div>
+              <div class="row g-2">
+                <div class="col-12 col-md-7">
+                  {{ form.primary_document }}
+                  {% if form.primary_document.errors %}
+                    <div class="text-danger small mt-1">{{ form.primary_document.errors.0 }}</div>
+                  {% endif %}
+                </div>
+                <div class="col-12 col-md-5">
+                  {{ form.document_type }}
+                </div>
+              </div>
+              <div class="form-text text-muted mt-2">Permitted files: PDF, PNG, JPG, JPEG (Max file size 5MB). Tampering with certificates is a disciplinary offense.</div>
+            </div>
+
+            <!-- Late Submission Reason -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Late Submission Justification (If past category deadline)</label>
+              {{ form.late_submission_reason }}
+              {% if form.late_submission_reason.errors %}
+                <div class="text-danger small mt-1">{{ form.late_submission_reason.errors.0 }}</div>
+              {% endif %}
+              <div class="form-text text-muted">If submitting after deadline, provide genuine medical emergency or unavoidable circumstance for HOD exception review.</div>
+            </div>
+
+            <!-- Student Comments -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Additional Comments for Reviewers</label>
+              {{ form.student_comments }}
+            </div>
+
+            <!-- Declaration -->
+            <div class="form-check mb-4 p-3 bg-primary-subtle border border-primary-subtle rounded">
+              {{ form.declaration_confirmed }}
+              <label class="form-check-label fw-semibold small" for="{{ form.declaration_confirmed.id_for_label }}">
+                I solemnly declare that the facts and supporting documents submitted herein are genuine. I understand that submitting fraudulent claims will lead to disciplinary action and loss of attendance benefits.
+              </label>
+              {% if form.declaration_confirmed.errors %}
+                <div class="text-danger small mt-1">{{ form.declaration_confirmed.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+              <a href="{% url 'benefits:student_ticket_list' %}" class="btn btn-outline-secondary">Cancel</a>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-send me-1"></i> Submit Application
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side Helper Card -->
+    <div class="col-12 col-lg-4">
+      <div class="card mb-4">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-person-badge text-primary me-2"></i> Applicant Profile
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">USN</span>
+            <span class="fw-bold font-mono text-info">{{ student.usn }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Student Name</span>
+            <span class="fw-semibold text-white">{{ student.full_name }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Department &amp; Section</span>
+            <span class="text-white">{{ student.department.name }} &bull; Sem {{ student.semester }} - Sec {{ student.section }}</span>
+          </div>
+          <div>
+            <span class="text-muted small d-block">Academic Year</span>
+            <span class="text-white">{{ student.academic_year }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header py-3 fw-bold text-white">
+          <i class="bi bi-info-circle text-info me-2"></i> Institutional Rules
+        </div>
+        <div class="card-body small text-muted">
+          <ul class="ps-3 mb-0">
+            <li class="mb-2">Standard category deadlines are calculated strictly using <strong class="text-white">working days</strong> (weekends excluded).</li>
+            <li class="mb-2">Event benefits require subject faculty verification followed by HOD approval.</li>
+            <li class="mb-2">Approved benefits grant <strong class="text-white">Approved OD</strong> or <strong class="text-white">Excused Medical</strong> status in attendance calculations without overwriting physical session logs.</li>
+            <li>Applications submitted past deadlines are routed to <strong class="text-white">Exception Review</strong> and require explicit HOD justification.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Cryptographic Hash Checker — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h3 class="fw-bold mb-1">
+        <i class="bi bi-shield-lock text-primary me-2"></i>Cryptographic Anti-Tampering Hash Verifier
+      </h3>
+      <p class="text-muted small mb-0">
+        Verify the byte-level authenticity of official AttendSync accreditation PDFs against the institutional ledger (Requirement 9)
+      </p>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Verification Form -->
+    <div class="col-12 col-lg-6">
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3">
+          <h5 class="card-title fw-bold mb-0">
+            <i class="bi bi-upload text-primary me-2"></i>Verify PDF Document or Hash
+          </h5>
+        </div>
+        <div class="card-body">
+          <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger py-2 small">
+                {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Method 1: Upload Official PDF File</label>
+              {{ form.file }}
+              <div class="form-text small">Upload an official AttendSync certificate PDF. The SHA-256 digest will be computed in memory.</div>
+              {% if form.file.errors %}
+                <div class="text-danger small">{{ form.file.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="text-center my-3 text-muted small fw-bold">&mdash; OR &mdash;</div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Method 2: Paste 64-character SHA-256 Hash</label>
+              {{ form.manual_hash }}
+              <div class="form-text small">Paste the hexadecimal SHA-256 fingerprint printed on the physical or digital document.</div>
+              {% if form.manual_hash.errors %}
+                <div class="text-danger small">{{ form.manual_hash.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Expected Certificate ID (Optional Cross-Check)</label>
+              {{ form.expected_certificate_id }}
+              <div class="form-text small">e.g. CERT-2026-00001. If provided, checks if the uploaded file matches that exact certificate record.</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">
+              <i class="bi bi-check-circle me-1"></i> Verify Cryptographic Hash
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Verification Results & Integrity Guidance -->
+    <div class="col-12 col-lg-6">
+      {% if result %}
+        <div class="card shadow-sm border-0 mb-4 {% if result.match %}border-start border-4 border-success{% else %}border-start border-4 border-danger{% endif %}">
+          <div class="card-header bg-white py-3 fw-bold">
+            <i class="bi {% if result.match %}bi-patch-check-fill text-success{% else %}bi-x-octagon-fill text-danger{% endif %} me-2"></i>
+            Verification Outcome
+          </div>
+          <div class="card-body">
+            {% if result.match %}
+              <div class="alert alert-success d-flex align-items-center gap-2 mb-3">
+                <i class="bi bi-shield-check fs-4"></i>
+                <div>
+                  <strong>Cryptographic Match Confirmed!</strong>
+                  <div class="small">{{ result.message }}</div>
+                </div>
+              </div>
+
+              {% if result.certificate %}
+                <dl class="row mb-0 small">
+                  <dt class="col-sm-5 text-muted">Certificate ID</dt>
+                  <dd class="col-sm-7 font-monospace fw-bold text-primary">{{ result.certificate.certificate_id }} (v{{ result.certificate.version }})</dd>
+
+                  <dt class="col-sm-5 text-muted">Accredited Student</dt>
+                  <dd class="col-sm-7 fw-semibold">{{ result.certificate.student.user.full_name }} ({{ result.certificate.student.usn }})</dd>
+
+                  <dt class="col-sm-5 text-muted">Category</dt>
+                  <dd class="col-sm-7">{{ result.certificate.category_name }}</dd>
+
+                  <dt class="col-sm-5 text-muted">Official Status</dt>
+                  <dd class="col-sm-7">
+                    <span class="badge {% if result.certificate.status == 'VALID' %}bg-success{% elif result.certificate.status == 'REVOKED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                      {{ result.certificate.get_status_display }}
+                    </span>
+                  </dd>
+
+                  <dt class="col-sm-5 text-muted">Computed Hash</dt>
+                  <dd class="col-sm-7 font-monospace text-break">{{ result.computed_hash }}</dd>
+                </dl>
+              {% endif %}
+
+            {% else %}
+              <div class="alert alert-danger d-flex align-items-center gap-2 mb-3">
+                <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+                <div>
+                  <strong>Integrity Mismatch or Unregistered File!</strong>
+                  <div class="small">{{ result.message }}</div>
+                </div>
+              </div>
+
+              <div class="p-3 bg-light rounded border small font-monospace">
+                <div class="text-muted mb-1">Computed File Hash:</div>
+                <div class="text-break fw-semibold text-danger">{{ result.computed_hash }}</div>
+                {% if result.expected_hash %}
+                  <div class="text-muted mt-2 mb-1">Expected Registry Hash:</div>
+                  <div class="text-break fw-semibold text-success">{{ result.expected_hash }}</div>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Explanatory Box (Requirement 9) -->
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-info-circle text-primary me-2"></i>How AttendSync Anti-Tampering Works
+        </div>
+        <div class="card-body small text-muted">
+          <p>
+            Every official certificate issued by AttendSync is hashed using the <strong>SHA-256 cryptographic algorithm</strong> at the precise moment of generation.
+          </p>
+          <ul class="ps-3 mb-3">
+            <li><strong>Bit-level Integrity:</strong> If even a single character, date, or pixel is changed in a PDF editor, the resulting hash changes completely (Avalanche effect).</li>
+            <li><strong>Tamper Detection:</strong> Comparing the computed file hash against the stored hash reveals if an official document has been doctored.</li>
+            <li><strong>Clear Disclosure:</strong> A matching hash proves the document was not altered after issuance by the college; it does not claim the underlying human claims were genuine.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

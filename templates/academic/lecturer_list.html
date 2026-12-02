@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% block title %}Faculty Profiles Directory{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:dashboard_router' %}">Academic Control</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Faculty Profiles</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Faculty &amp; Lecturer Profiles</h1>
+      <p class="text-muted mb-0">Departmental teaching staff, employee identifiers, and assigned course loads.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'academic:bulk_import' %}?type=LECTURERS" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-file-earmark-arrow-up me-1"></i> Bulk Excel Import
+      </a>
+      <a href="{% url 'academic:lecturer_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-person-plus-fill me-1"></i> New Faculty Profile
+      </a>
+    </div>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <div class="card mb-4">
+    <div class="card-body p-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-12 col-md-5">
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Search by faculty ID, name, email..." value="{{ search_query }}">
+          </div>
+        </div>
+
+        <div class="col-8 col-md-4">
+          <select name="department" class="form-select">
+            <option value="">All Departments</option>
+            {% for dept in departments %}
+              <option value="{{ dept.id }}" {% if selected_dept == dept.id|stringformat:"s" %}selected{% endif %}>{{ dept.code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-4 col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-outline-primary flex-grow-1">Filter</button>
+          {% if search_query or selected_dept %}
+            <a href="{% url 'academic:lecturer_list' %}" class="btn btn-outline-secondary" title="Reset Filters"><i class="bi bi-x-lg"></i></a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Faculty Table -->
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center py-3">
+      <div class="fw-semibold text-white tabular-nums">
+        Showing {{ page_obj.start_index|default:0 }} to {{ page_obj.end_index|default:0 }} of {{ total_count }} faculty members
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Faculty ID</th>
+            <th>Name &amp; Designation</th>
+            <th>Department</th>
+            <th>Contact</th>
+            <th>Active Courses</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in page_obj %}
+          <tr>
+            <td>
+              <span class="badge bg-info-subtle text-info font-mono">{{ l.faculty_id }}</span>
+            </td>
+            <td>
+              <div class="fw-bold text-white">{{ l.full_name }}</div>
+              <div class="small text-muted">{{ l.designation }}</div>
+            </td>
+            <td class="font-mono">{{ l.department.code }}</td>
+            <td class="small text-muted">
+              <div>{{ l.email|default:"No email" }}</div>
+              <div class="tabular-nums">{{ l.phone }}</div>
+            </td>
+            <td>
+              <span class="badge bg-primary-subtle text-primary tabular-nums">
+                {{ l.assigned_subjects_count }} Assigned Course{{ l.assigned_subjects_count|pluralize }}
+              </span>
+            </td>
+            <td>
+              {% if l.is_active %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-circle-fill me-1"></i>Inactive</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'academic:lecturer_detail' l.pk %}" class="btn btn-outline-primary" title="View Profile &amp; Assignments">
+                  <i class="bi bi-eye"></i>
+                </a>
+                <a href="{% url 'academic:lecturer_edit' l.pk %}" class="btn btn-outline-secondary" title="Edit Profile">
+                  <i class="bi bi-pencil"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-person-lines-fill fs-1 d-block mb-2 text-secondary opacity-50"></i>
+              No faculty profiles found.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer d-flex justify-content-between align-items-center py-2">
+      <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      <nav>
+        <ul class="pagination pagination-sm mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}">&laquo;</a></li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+          {% endif %}
+          {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+              <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+              <li class="page-item"><a class="page-link" href="?page={{ num }}{% if search_query %}&q={{ search_query }}{% endif %}">{{ num }}</a></li>
+            {% endif %}
+          {% endfor %}
+          {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}">&raquo;</a></li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

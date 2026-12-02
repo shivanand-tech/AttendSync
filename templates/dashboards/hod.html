@@ -1,0 +1,542 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}HOD Command Center{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Stitch Breadcrumb & Top Welcome Header -->
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:hod_dashboard' %}">Department Authority</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">HOD Command Center</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-2">HOD Command Center — {{ hod.display_name }}</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="as-meta-pill as-meta-pill-mono">
+          {{ department.code|default:"DEPT" }}
+        </span>
+        <span class="as-meta-pill">
+          <i class="bi bi-building text-primary"></i>
+          {{ department.name|default:"Computer Science & Engineering" }}
+        </span>
+        <span class="as-meta-pill tabular-nums">
+          <i class="bi bi-people text-info"></i>
+          {{ faculty_count }} Lecturers
+        </span>
+        <span class="as-rule-pill">
+          <i class="bi bi-shield-check"></i> {{ min_pct }}% Minimum Rule
+        </span>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a href="{% url 'reports:hub' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-file-earmark-arrow-down-fill me-1"></i> Reports Center
+      </a>
+      <a href="{% url 'attendance:attendance_policy' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-sliders2 me-1"></i> Policy Rules
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="card mb-4">
+    <div class="card-body p-3">
+      <form method="get" class="row g-2 align-items-end" id="hodFilterForm">
+        <div class="col-12 col-md-3">
+          <label for="filterSem" class="form-label small fw-semibold mb-1">Semester</label>
+          <select name="semester" id="filterSem" class="form-select form-select-sm">
+            <option value="">All Semesters</option>
+            {% for s in "12345678" %}
+              <option value="{{ s }}" {% if filters.semester == s %}selected{% endif %}>Semester {{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label for="filterSec" class="form-label small fw-semibold mb-1">Section</label>
+          <select name="section" id="filterSec" class="form-select form-select-sm">
+            <option value="">All Sections</option>
+            {% for sec in sections %}
+              <option value="{{ sec.section }}" {% if filters.section == sec.section %}selected{% endif %}>Sem {{ sec.semester }} - Sec {{ sec.section }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label for="filterSubj" class="form-label small fw-semibold mb-1">Subject</label>
+          <select name="subject" id="filterSubj" class="form-select form-select-sm">
+            <option value="">All Department Subjects</option>
+            {% for sub in subjects %}
+              <option value="{{ sub.id }}" {% if filters.subject == sub.id|stringformat:"s" %}selected{% endif %}>{{ sub.code }}: {{ sub.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-funnel me-1"></i> Apply Filters
+          </button>
+          <a href="{% url 'core:hod_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+            Reset
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Metric Overview Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card {% if dept_avg_pct >= 85 %}as-kpi-accent-success{% else %}as-kpi-accent-danger{% endif %} h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Department Average</div>
+            <div class="fs-2 font-headline fw-bold tabular-nums {% if dept_avg_pct >= 85 %}text-success{% else %}text-danger{% endif %} mt-1">
+              {{ dept_avg_pct }}%
+            </div>
+          </div>
+          <div class="as-kpi-icon {% if dept_avg_pct >= 85 %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+            <i class="bi bi-bar-chart-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small tabular-nums">
+          Across <strong class="text-white">{{ total_students_monitored }}</strong> monitored students
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-success h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Safe Attendance (&ge; 85%)</div>
+            <div class="fs-2 font-headline fw-bold text-success tabular-nums mt-1">{{ distribution.safe_count }}</div>
+          </div>
+          <div class="as-kpi-icon bg-success-subtle text-success">
+            <i class="bi bi-shield-check"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small">
+          Fully compliant with examination rule
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-warning h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Shortage (75% - 84%)</div>
+            <div class="fs-2 font-headline fw-bold text-warning tabular-nums mt-1">{{ distribution.shortage_count }}</div>
+          </div>
+          <div class="as-kpi-icon bg-warning-subtle text-warning">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small">
+          At risk: Eligible for OD/Medical recovery
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-danger h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Critical Shortage (&lt; 75%)</div>
+            <div class="fs-2 font-headline fw-bold text-danger tabular-nums mt-1">{{ distribution.critical_count }}</div>
+          </div>
+          <div class="as-kpi-icon bg-danger-subtle text-danger">
+            <i class="bi bi-x-octagon-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small">
+          Detention risk: Requires urgent review
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unified Pending Approvals Hub -->
+  <div class="card mb-4">
+    <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <div class="as-kpi-icon bg-primary-subtle text-primary" style="width: 38px; height: 38px; font-size: 1.05rem;">
+          <i class="bi bi-inbox-fill"></i>
+        </div>
+        <div>
+          <h5 class="card-title fw-bold mb-0 text-white">HOD Approval &amp; Decision Hub</h5>
+          <small class="text-muted">Consolidated backlog across corrections, benefits, rosters, medical exceptions, appeals, and anomalies</small>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'benefits:reviewer_tasks' %}" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-kanban me-1"></i> Reviewer Tasks Hub
+        </a>
+        <span class="badge {% if approvals_hub.total_pending > 0 %}bg-warning text-dark{% else %}bg-success{% endif %} fs-6 px-3 py-2 tabular-nums">
+          {{ approvals_hub.total_pending }} Action Items
+        </span>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="row g-0">
+        <!-- Attendance Corrections -->
+        <div class="col-12 col-md-4 p-3 border-end border-bottom">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-white"><i class="bi bi-pencil-square text-primary me-1"></i> Attendance Corrections</span>
+            <span class="badge bg-primary rounded-pill tabular-nums">{{ approvals_hub.corrections_count }}</span>
+          </div>
+          <p class="small text-muted mb-2">Faculty session mark corrections requiring HOD sanction.</p>
+          {% if approvals_hub.corrections %}
+            <div class="list-group list-group-flush small">
+              {% for corr in approvals_hub.corrections|slice:":3" %}
+              <a href="{% url 'attendance:hod_review_correction' corr.id %}" class="list-group-item list-group-item-action py-1 px-0 d-flex justify-content-between">
+                <span class="font-mono">{{ corr.student.usn }} ({{ corr.session.subject.code }})</span>
+                <span class="text-primary fw-semibold">Review</span>
+              </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <small class="text-muted fst-italic">No pending corrections</small>
+          {% endif %}
+        </div>
+
+        <!-- Medical Benefit Tickets -->
+        <div class="col-12 col-md-4 p-3 border-end border-bottom">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-white"><i class="bi bi-hospital text-danger me-1"></i> Medical Tickets</span>
+            <span class="badge bg-danger rounded-pill tabular-nums">{{ approvals_hub.medical_tickets_count }}</span>
+          </div>
+          <p class="small text-muted mb-2">Hospitalization and medical certificates awaiting decision.</p>
+          {% if approvals_hub.medical_tickets %}
+            <div class="list-group list-group-flush small">
+              {% for med in approvals_hub.medical_tickets|slice:":3" %}
+              <a href="{% url 'benefits:hod_ticket_review' med.id %}" class="list-group-item list-group-item-action py-1 px-0 d-flex justify-content-between">
+                <span class="font-mono">{{ med.ticket_number }} ({{ med.student.usn }})</span>
+                <span class="text-danger fw-semibold">Decide</span>
+              </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <small class="text-muted fst-italic">No pending medical claims</small>
+          {% endif %}
+        </div>
+
+        <!-- Event Benefits & Rosters -->
+        <div class="col-12 col-md-4 p-3 border-bottom">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-white"><i class="bi bi-award text-success me-1"></i> Event Benefits</span>
+            <span class="badge bg-success rounded-pill tabular-nums">{{ approvals_hub.event_tickets_count }}</span>
+          </div>
+          <p class="small text-muted mb-2">Hackathons, symposiums, and sports benefit claims.</p>
+          {% if approvals_hub.event_tickets %}
+            <div class="list-group list-group-flush small">
+              {% for evt in approvals_hub.event_tickets|slice:":3" %}
+              <a href="{% url 'benefits:hod_ticket_review' evt.id %}" class="list-group-item list-group-item-action py-1 px-0 d-flex justify-content-between">
+                <span class="font-mono">{{ evt.ticket_number }} ({{ evt.student.usn }})</span>
+                <span class="text-success fw-semibold">Approve</span>
+              </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <small class="text-muted fst-italic">No pending event claims</small>
+          {% endif %}
+        </div>
+
+        <!-- Uncertified Import Batches -->
+        <div class="col-12 col-md-4 p-3 border-end">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-white"><i class="bi bi-file-earmark-spreadsheet text-info me-1"></i> Event Import Batches</span>
+            <span class="badge bg-info text-dark rounded-pill tabular-nums">{{ approvals_hub.uncertified_batches_count }}</span>
+          </div>
+          <p class="small text-muted mb-2">Uploaded Excel / PDF rosters awaiting certification.</p>
+          {% if approvals_hub.uncertified_batches %}
+            <div class="list-group list-group-flush small">
+              {% for b in approvals_hub.uncertified_batches|slice:":3" %}
+              <a href="{% url 'events:batch_preview' b.id %}" class="list-group-item list-group-item-action py-1 px-0 d-flex justify-content-between">
+                <span class="font-mono">{{ b.batch_id }} ({{ b.total_rows }} rows)</span>
+                <span class="text-info fw-semibold">Certify</span>
+              </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <small class="text-muted fst-italic">All rosters certified</small>
+          {% endif %}
+        </div>
+
+        <!-- Document Anomaly Flags (Phase 7) -->
+        <div class="col-12 col-md-4 p-3 border-end">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-white"><i class="bi bi-shield-exclamation text-warning me-1"></i> Document Anomaly Flags</span>
+            <span class="badge bg-warning text-dark rounded-pill tabular-nums">{{ approvals_hub.anomaly_flags_count }}</span>
+          </div>
+          <p class="small text-muted mb-2">Photoshop, inverted dates, and duplicate file signals.</p>
+          {% if approvals_hub.anomaly_flags %}
+            <div class="list-group list-group-flush small">
+              {% for anm in approvals_hub.anomaly_flags|slice:":3" %}
+              <a href="{% url 'integrity:anomaly_report_detail' anm.id %}" class="list-group-item list-group-item-action py-1 px-0 d-flex justify-content-between">
+                <span class="font-mono">{{ anm.report_id }} ({{ anm.ticket.student.usn }})</span>
+                <span class="text-warning fw-semibold">Review</span>
+              </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <small class="text-muted fst-italic">Zero anomalies detected</small>
+          {% endif %}
+        </div>
+
+        <!-- Overdue & Exceptions -->
+        <div class="col-12 col-md-4 p-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-white"><i class="bi bi-alarm text-danger me-1"></i> Overdue &amp; Exceptions</span>
+            <span class="badge bg-danger rounded-pill tabular-nums">{{ approvals_hub.overdue_count }}</span>
+          </div>
+          <p class="small text-muted mb-2">Tickets past deadline or escalated for exception review.</p>
+          {% if approvals_hub.exception_tickets %}
+            <div class="list-group list-group-flush small">
+              {% for ex in approvals_hub.exception_tickets|slice:":3" %}
+              <a href="{% url 'benefits:hod_ticket_review' ex.id %}" class="list-group-item list-group-item-action py-1 px-0 d-flex justify-content-between">
+                <span class="font-mono">{{ ex.ticket_number }} (Exception)</span>
+                <span class="text-danger fw-semibold">Resolve</span>
+              </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <small class="text-muted fst-italic">No active exception reviews</small>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analytics Charts Row -->
+  <div class="row g-4 mb-4">
+    <!-- Distribution Doughnut Chart -->
+    <div class="col-12 col-lg-4">
+      <div class="card h-100">
+        <div class="card-header py-3">
+          <h5 class="card-title fw-bold mb-0 text-white">Attendance Distribution</h5>
+        </div>
+        <div class="card-body d-flex align-items-center justify-content-center">
+          <div style="height: 220px; width: 220px;">
+            <canvas id="hodDistributionChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subject Comparison Bar Chart -->
+    <div class="col-12 col-lg-8">
+      <div class="card h-100">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+          <h5 class="card-title fw-bold mb-0 text-white">Subject Attendance Comparison</h5>
+          <span class="badge bg-primary-subtle text-primary">Department Subjects</span>
+        </div>
+        <div class="card-body">
+          <canvas id="hodSubjectChart" height="110"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Low Attendance Action Roster -->
+  <div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
+      <div>
+        <h5 class="card-title fw-bold text-danger mb-0">
+          <i class="bi bi-shield-exclamation text-danger me-1"></i> Department Shortage Master List (&lt; 85%)
+        </h5>
+        <small class="text-muted">Total {{ distribution.shortage_count|add:distribution.critical_count }} students currently below 85% requirement</small>
+      </div>
+      <div class="btn-group btn-group-sm">
+        <a href="{% url 'reports:export' %}?report_type=LOW_ATTENDANCE&threshold=85&format=PDF" class="btn btn-outline-danger">
+          <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+        </a>
+        <a href="{% url 'reports:export' %}?report_type=LOW_ATTENDANCE&threshold=85&format=EXCEL" class="btn btn-outline-success">
+          <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+        </a>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>USN</th>
+            <th>Student Name</th>
+            <th>Cohort</th>
+            <th>Attended / Total</th>
+            <th>Attendance %</th>
+            <th>Recovery Hours</th>
+            <th>Status Band</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in distribution.shortage_students %}
+          <tr>
+            <td><span class="font-mono fw-semibold text-info">{{ item.student.usn }}</span></td>
+            <td class="text-white">{{ item.student.full_name }}</td>
+            <td>Sem {{ item.student.class_section.semester }} ({{ item.student.class_section.section }})</td>
+            <td class="tabular-nums">{{ item.overall.physical_present }} / {{ item.overall.total_conducted }}</td>
+            <td><span class="fw-bold text-warning tabular-nums">{{ item.effective_percentage }}%</span></td>
+            <td><span class="badge bg-warning-subtle text-warning tabular-nums">+{{ item.classes_needed }} classes</span></td>
+            <td><span class="badge bg-warning text-dark">Shortage (75-84%)</span></td>
+            <td>
+              <a href="{% url 'reports:export' %}?report_type=STUDENT_ATTENDANCE&student_id={{ item.student.id }}&format=PDF" class="btn btn-sm btn-outline-secondary py-0">
+                Sheet
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+
+          {% for item in distribution.critical_students %}
+          <tr>
+            <td><span class="font-mono fw-bold text-danger">{{ item.student.usn }}</span></td>
+            <td class="text-white">{{ item.student.full_name }}</td>
+            <td>Sem {{ item.student.class_section.semester }} ({{ item.student.class_section.section }})</td>
+            <td class="tabular-nums">{{ item.overall.physical_present }} / {{ item.overall.total_conducted }}</td>
+            <td><span class="fw-bold text-danger tabular-nums">{{ item.effective_percentage }}%</span></td>
+            <td><span class="badge bg-danger tabular-nums">+{{ item.classes_needed }} classes</span></td>
+            <td><span class="badge bg-danger">Critical (&lt; 75%)</span></td>
+            <td>
+              <a href="{% url 'reports:export' %}?report_type=STUDENT_ATTENDANCE&student_id={{ item.student.id }}&format=PDF" class="btn btn-sm btn-danger py-0">
+                Sheet
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+
+          {% if not distribution.shortage_students and not distribution.critical_students %}
+          <tr>
+            <td colspan="8" class="text-center py-4 text-muted">
+              <i class="bi bi-check-circle-fill text-success fs-3 d-block mb-1"></i>
+              No students are currently below 85% attendance in this filter selection.
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Department Audit Trail -->
+  <div class="card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+      <h5 class="card-title fw-bold mb-0 text-white">
+        <i class="bi bi-journal-text text-info me-2"></i> Department Operational Audit Trail
+      </h5>
+      <span class="badge bg-secondary-subtle text-secondary">Last 12 Activities</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>IP Address</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in recent_audits %}
+          <tr>
+            <td class="text-muted tabular-nums">{{ a.timestamp|date:"Y-m-d H:i" }}</td>
+            <td><strong class="text-white">{{ a.user.username|default:"System" }}</strong> <span class="text-muted">({{ a.user.role|default:"System" }})</span></td>
+            <td><span class="badge bg-primary-subtle text-primary font-mono">{{ a.action }}</span></td>
+            <td class="font-mono text-muted">{{ a.ip_address|default:"Internal" }}</td>
+            <td>{{ a.details|truncatechars:65 }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-3 text-muted">
+              No recent audit logs found for this department.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // 1. Distribution Doughnut Chart (Dark Theme Palette)
+  const distCtx = document.getElementById('hodDistributionChart');
+  if (distCtx) {
+    new Chart(distCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Safe (>=85%)', 'Shortage (75-84%)', 'Critical (<75%)'],
+        datasets: [{
+          data: [
+            {{ distribution.safe_count }},
+            {{ distribution.shortage_count }},
+            {{ distribution.critical_count }}
+          ],
+          backgroundColor: ['#4EDEA3', '#FFB95F', '#FF8982'],
+          borderColor: '#111B31',
+          borderWidth: 2,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#94A3B8' }
+          }
+        }
+      }
+    });
+  }
+
+  // 2. Subject Comparison Bar Chart (Dark Theme Palette)
+  const subjCtx = document.getElementById('hodSubjectChart');
+  if (subjCtx) {
+    const labels = {{ charts.subjects.labels|safe }};
+    const data = {{ charts.subjects.data|safe }};
+    new Chart(subjCtx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Average Attendance %',
+          data: data,
+          backgroundColor: 'rgba(59, 130, 246, 0.8)',
+          borderColor: '#3B82F6',
+          borderWidth: 1,
+          borderRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            labels: { color: '#94A3B8' }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#94A3B8' },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: '#94A3B8',
+              callback: v => v + '%'
+            },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          }
+        }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

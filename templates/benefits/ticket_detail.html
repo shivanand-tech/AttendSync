@@ -1,0 +1,832 @@
+{% extends 'base.html' %}
+{% block title %}Ticket {{ ticket.ticket_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Top Navigation & Actions -->
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% if is_owner %}{% url 'benefits:student_ticket_list' %}{% elif is_lecturer %}{% url 'benefits:lecturer_ticket_list' %}{% else %}{% url 'benefits:hod_ticket_list' %}{% endif %}">Applications</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Ticket Dossier</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <h1 class="h3 font-headline fw-bold mb-0 font-mono text-info">{{ ticket.ticket_number }}</h1>
+        {% if ticket.priority == 'URGENT' %}
+          <span class="badge bg-danger">Urgent</span>
+        {% endif %}
+        {% if ticket.is_late_submission %}
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Late Submission</span>
+        {% endif %}
+      </div>
+      <p class="text-muted mb-0 small mt-1">{{ ticket.title }} &bull; Submitted {{ ticket.created_at|date:"d M Y, H:i" }}</p>
+    </div>
+
+    <!-- Reviewer & Back CTA Buttons -->
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% if is_owner %}{% url 'benefits:student_ticket_list' %}{% elif is_lecturer %}{% url 'benefits:lecturer_ticket_list' %}{% else %}{% url 'benefits:hod_ticket_list' %}{% endif %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Queue
+      </a>
+      {% if is_lecturer and ticket.status == 'LECTURER_VERIFICATION' %}
+        <a href="{% url 'benefits:lecturer_ticket_review' ticket.id %}" class="btn btn-warning btn-sm">
+          <i class="bi bi-check2-circle me-1"></i> Verify Attendance Claim
+        </a>
+      {% endif %}
+      {% if is_hod and ticket.status in 'SUBMITTED,AWAITING_HOD_APPROVAL,EXCEPTION_REVIEW,UNDER_REVIEW,APPEALED' %}
+        <a href="{% url 'benefits:hod_ticket_review' ticket.id %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-shield-check me-1"></i> Review &amp; Decide (HOD)
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Status Alert Banner -->
+  <div class="alert {% if ticket.status == 'APPROVED' or ticket.status == 'ATTENDANCE_UPDATED' %}alert-success{% elif ticket.status == 'REJECTED' %}alert-danger{% elif ticket.status == 'NEED_CLARIFICATION' %}alert-warning{% else %}alert-info{% endif %} d-flex align-items-center justify-content-between mb-4 shadow-sm">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi {% if ticket.status == 'APPROVED' or ticket.status == 'ATTENDANCE_UPDATED' %}bi-check-circle-fill{% elif ticket.status == 'REJECTED' %}bi-x-circle-fill{% elif ticket.status == 'NEED_CLARIFICATION' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} fs-4"></i>
+      <div>
+        <strong>Current Status: {{ ticket.get_status_display }}</strong>
+        <div class="small">
+          {% if ticket.status == 'APPROVED' or ticket.status == 'ATTENDANCE_UPDATED' %}
+            Application approved. Attendance records credited non-destructively.
+          {% elif ticket.status == 'REJECTED' %}
+            Application rejected. See HOD decision notes below. You may submit an appeal.
+          {% elif ticket.status == 'NEED_CLARIFICATION' %}
+            Reviewers requested further clarification. Please see notes and upload requested proof below.
+          {% elif ticket.status == 'EXCEPTION_REVIEW' %}
+            Submitted past standard deadline or emergency exception. Awaiting HOD exception evaluation.
+          {% else %}
+            Application is proceeding through institutional review workflow.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="text-end small d-none d-md-block">
+      <span class="text-muted">Effective Deadline:</span> 
+      <strong>{{ deadline_dossier.effective_deadline|date:"d M Y, H:i"|default:ticket.calculated_deadline|date:"d M Y, H:i" }}</strong>
+      {% if deadline_dossier.has_approved_extension %}
+        <span class="badge bg-info-subtle text-info border ms-1">Extended</span>
+      {% endif %}
+      <div class="mt-1">
+        <span class="badge {% if deadline_dossier.urgency == 'EXPIRED' %}bg-danger{% elif deadline_dossier.urgency == 'WARNING_48H' %}bg-warning text-dark{% elif deadline_dossier.urgency == 'EXPIRING_TODAY' %}bg-danger{% else %}bg-success-subtle text-success{% endif %}">
+          {{ deadline_dossier.status_label }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Details, Documents & Timeline -->
+    <div class="col-12 col-lg-8">
+      <!-- Application Details Card -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-file-text text-primary me-2"></i> Application Overview
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Category</span>
+              <span class="fw-semibold">{{ ticket.category.name }}</span>
+            </div>
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Date Range</span>
+              <span class="fw-semibold">{{ ticket.start_date|date:"d M Y" }} &rarr; {{ ticket.end_date|date:"d M Y" }}</span>
+            </div>
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Total Duration</span>
+              <span class="badge bg-secondary-subtle text-secondary">{{ ticket.total_days }} Day{{ ticket.total_days|pluralize }}</span>
+            </div>
+            <div class="col-6 col-md-6">
+              <span class="text-muted small d-block">Organizing Body / Hospital</span>
+              <span>{{ ticket.organization_or_institution|default:"Not specified" }}</span>
+            </div>
+            <div class="col-6 col-md-6">
+              <span class="text-muted small d-block">Periods / Slots Affected</span>
+              <span>{{ ticket.periods_affected|default:"Full Day" }}</span>
+            </div>
+          </div>
+
+          {% if ticket.linked_event %}
+          <div class="alert alert-info py-2 px-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <i class="bi bi-calendar-event me-1"></i> Linked Event: <strong>{{ ticket.linked_event.name }}</strong> ({{ ticket.linked_event.code }})
+            </div>
+            {% if ticket.is_coordinator_verified %}
+              <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Pre-Verified on Official Roster</span>
+            {% else %}
+              <span class="badge bg-secondary">Pending Coordinator Check</span>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          <div class="mb-3">
+            <span class="text-muted small d-block">Description</span>
+            <p class="mb-0 text-dark bg-light p-3 rounded">{{ ticket.description|linebreaksbr }}</p>
+          </div>
+
+          {% if ticket.affected_subjects.exists %}
+          <div class="mb-3">
+            <span class="text-muted small d-block mb-1">Impacted Subjects</span>
+            <div class="d-flex flex-wrap gap-1">
+              {% for sub in ticket.affected_subjects.all %}
+                <span class="badge bg-light text-dark border">{{ sub.code }} - {{ sub.name }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          {% if ticket.late_submission_reason %}
+          <div class="alert alert-warning mb-3">
+            <div class="fw-bold small text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1"></i> Student Late Submission Reason:</div>
+            <div class="small">{{ ticket.late_submission_reason }}</div>
+          </div>
+          {% endif %}
+
+          {% if ticket.student_comments %}
+          <div class="mb-0">
+            <span class="text-muted small d-block">Student Comments</span>
+            <div class="small text-muted">{{ ticket.student_comments }}</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Supporting Documents Card (with Versioning) -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-paperclip text-primary me-2"></i> Supporting Evidence & Version History</span>
+          <span class="badge bg-light text-dark border">{{ documents|length }} Document{{ documents|length|pluralize }}</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th class="ps-3">Type</th>
+                <th>Filename</th>
+                <th>Version</th>
+                <th>Uploaded</th>
+                <th class="text-end pe-3">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for doc in documents %}
+              <tr>
+                <td class="ps-3">
+                  <span class="badge bg-secondary-subtle text-secondary">{{ doc.get_document_type_display }}</span>
+                </td>
+                <td>
+                  <div class="fw-semibold small text-dark">{{ doc.original_filename }}</div>
+                  <div class="small text-muted">{{ doc.description }}</div>
+                </td>
+                <td>
+                  <span class="badge bg-info-subtle text-info">v{{ doc.version }}</span>
+                </td>
+                <td>
+                  <div class="small text-muted">{{ doc.uploaded_at|date:"d M Y, H:i" }}</div>
+                  <div class="small text-muted">by {{ doc.uploaded_by.display_name|default:"System" }}</div>
+                </td>
+                <td class="text-end pe-3">
+                  <a href="{% url 'benefits:ticket_document_download' doc.id %}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Open File
+                  </a>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted small">No documents attached.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Phase 6: Medical Evidence & AI OCR Transcription Card -->
+      {% if request.user.role != 'EVENT_COORDINATOR' %}
+      {% if ticket.category.category_type == 'MEDICAL' or ticket.category.category_type == 'HOSPITALIZATION' or ticket.medical_documents.exists %}
+      <div class="card shadow-sm border-0 mb-4 border-start border-4 border-primary">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h6 class="fw-bold mb-0 text-primary">
+              <i class="bi bi-file-earmark-medical me-2"></i>Medical Evidence &amp; AI Handwriting OCR
+            </h6>
+            <small class="text-muted">Document transcription &amp; side-by-side verification system</small>
+          </div>
+          {% if is_owner or is_lecturer or is_hod or is_admin %}
+          <a href="{% url 'medical:document_upload' ticket.id %}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-cloud-arrow-up me-1"></i> Upload Medical Document
+          </a>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          {% if ticket.medical_documents.exists %}
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                  <tr>
+                    <th>Doc ID</th>
+                    <th>Type</th>
+                    <th>Version</th>
+                    <th>OCR Status</th>
+                    <th>Human Verification</th>
+                    <th class="text-end pe-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for mdoc in ticket.medical_documents.all %}
+                  <tr>
+                    <td class="font-monospace fw-bold text-primary">{{ mdoc.document_id }}</td>
+                    <td>{{ mdoc.get_document_type_display }}</td>
+                    <td>
+                      <span class="badge bg-info-subtle text-info">v{{ mdoc.version }}</span>
+                      {% if mdoc.is_latest %}<span class="badge bg-success-subtle text-success">Latest</span>{% endif %}
+                    </td>
+                    <td>
+                      <span class="badge {% if mdoc.ocr_status == 'COMPLETED' %}bg-success-subtle text-success{% elif mdoc.ocr_status == 'LOW_CONFIDENCE' %}bg-warning-subtle text-warning{% elif mdoc.ocr_status == 'FAILED' %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                        {{ mdoc.get_ocr_status_display }}
+                      </span>
+                      {% if mdoc.has_unclear_tokens %}
+                        <span class="badge bg-warning-subtle text-warning ms-1">[Unclear]</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <span class="badge {% if mdoc.human_verification_status == 'VERIFIED' %}bg-success{% elif mdoc.human_verification_status == 'REJECTED' %}bg-danger{% elif mdoc.human_verification_status == 'CLARIFICATION_REQUESTED' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                        {{ mdoc.get_human_verification_status_display }}
+                      </span>
+                    </td>
+                    <td class="text-end pe-2">
+                      <div class="btn-group btn-group-sm">
+                        <a href="{% url 'medical:side_by_side_review' mdoc.document_id %}" class="btn btn-primary" title="Side-by-side review">
+                          <i class="bi bi-layout-split me-1"></i> Review
+                        </a>
+                        <a href="{% url 'medical:download_transcription_pdf' mdoc.document_id %}" target="_blank" class="btn btn-outline-secondary" title="Download Typeset PDF">
+                          <i class="bi bi-file-earmark-pdf"></i>
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="text-center py-3 text-muted small">
+              <i class="bi bi-hospital fs-3 d-block text-secondary mb-2"></i>
+              No medical documents processed yet for this ticket.
+              {% if is_owner %}
+                <div class="mt-2">
+                  <a href="{% url 'medical:document_upload' ticket.id %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-cloud-arrow-up me-1"></i> Upload Medical Document &amp; Run OCR
+                  </a>
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {% endif %}
+
+      <!-- Phase 7: Document Fraud Signals, Anti-Tampering & Official Accreditation -->
+      {% if request.user.role != 'EVENT_COORDINATOR' %}
+      <div class="card shadow-sm border-0 mb-4 border-start border-4 border-info">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h6 class="fw-bold mb-0 text-dark">
+              <i class="bi bi-shield-check text-info me-2"></i>Document Integrity, Anomaly Signals &amp; Official Accreditation
+            </h6>
+            <small class="text-muted">Anti-tampering analysis, fraud signals, and cryptographically hashed certificates</small>
+          </div>
+          <div class="d-flex gap-2">
+            {% if is_lecturer or is_hod or is_admin %}
+              <form method="post" action="{% url 'integrity:trigger_anomaly_scan' ticket.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-info">
+                  <i class="bi bi-search me-1"></i> Scan Documents
+                </button>
+              </form>
+            {% endif %}
+            {% if ticket.status == 'APPROVED' or ticket.status == 'ATTENDANCE_UPDATED' %}
+              {% if is_hod or is_admin %}
+                <a href="{% url 'integrity:issue_certificate' ticket.id %}" class="btn btn-sm btn-success">
+                  <i class="bi bi-award me-1"></i> Issue Official Certificate
+                </a>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card-body">
+          <!-- Official Certificates Sub-Section -->
+          <div class="mb-3">
+            <div class="fw-semibold small text-muted mb-2 text-uppercase">
+              <i class="bi bi-patch-check me-1"></i> Official Issued Accreditation Certificates
+            </div>
+            {% if ticket.official_certificates.exists %}
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Certificate ID</th>
+                      <th>Version</th>
+                      <th>Status</th>
+                      <th>SHA-256 Fingerprint</th>
+                      <th>Issued Date</th>
+                      <th class="text-end pe-2">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for cert in ticket.official_certificates.all %}
+                      <tr>
+                        <td class="font-monospace fw-bold text-primary">{{ cert.certificate_id }}</td>
+                        <td>
+                          <span class="badge bg-secondary-subtle text-secondary">v{{ cert.version }}</span>
+                          {% if cert.is_latest %}<span class="badge bg-success-subtle text-success">Latest</span>{% endif %}
+                        </td>
+                        <td>
+                          <span class="badge {% if cert.status == 'VALID' %}bg-success{% elif cert.status == 'REVOKED' %}bg-danger{% elif cert.status == 'SUPERSEDED' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                            {{ cert.get_status_display }}
+                          </span>
+                        </td>
+                        <td class="font-monospace text-muted small">{{ cert.sha256_hash|slice:":12" }}...</td>
+                        <td>{{ cert.issue_timestamp|date:"d M Y, H:i" }}</td>
+                        <td class="text-end pe-2">
+                          <div class="btn-group btn-group-sm">
+                            <a href="{% url 'integrity:certificate_detail' cert.certificate_id %}" class="btn btn-primary" title="Details & QR">
+                              <i class="bi bi-eye me-1"></i> View
+                            </a>
+                            <a href="{% url 'integrity:download_certificate_pdf' cert.certificate_id %}" target="_blank" class="btn btn-outline-secondary" title="Download PDF">
+                              <i class="bi bi-file-earmark-pdf"></i>
+                            </a>
+                          </div>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="p-3 bg-light rounded text-center small text-muted">
+                {% if ticket.status == 'APPROVED' or ticket.status == 'ATTENDANCE_UPDATED' %}
+                  <i class="bi bi-award text-success fs-4 d-block mb-1"></i>
+                  Application is approved. An official accreditation certificate can now be issued by the Head of Department.
+                {% else %}
+                  Official accreditation certificates are issued upon formal approval by Head of Department.
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Document Anomaly Reports Sub-Section -->
+          <div>
+            <div class="fw-semibold small text-muted mb-2 text-uppercase">
+              <i class="bi bi-file-earmark-medical me-1"></i> Evidence Anomaly Diagnostics &amp; Risk Reports
+            </div>
+            {% if ticket.anomaly_reports.exists %}
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Report ID</th>
+                      <th>Document</th>
+                      <th>Risk Level</th>
+                      <th>Signals Found</th>
+                      <th>Human Adjudication</th>
+                      <th class="text-end pe-2">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for rep in ticket.anomaly_reports.all %}
+                      <tr>
+                        <td class="font-monospace fw-bold text-primary">{{ rep.report_id }}</td>
+                        <td>
+                          <div class="fw-semibold">{{ rep.document_name }}</div>
+                          <div class="text-muted small">{{ rep.document_source }}</div>
+                        </td>
+                        <td>
+                          <span class="badge {% if rep.status == 'NO_ISSUES_DETECTED' %}bg-success{% elif rep.status == 'NEEDS_REVIEW' %}bg-warning text-dark{% elif rep.status == 'HIGH_PRIORITY_REVIEW' %}bg-danger{% elif rep.status == 'VERIFIED_BY_HUMAN' %}bg-success-subtle text-success border border-success-subtle{% elif rep.status == 'VERIFICATION_FAILED' %}bg-dark text-white{% else %}bg-secondary{% endif %}">
+                            {{ rep.get_status_display }}
+                          </span>
+                        </td>
+                        <td>
+                          {% if rep.critical_count > 0 %}<span class="badge bg-danger me-1">{{ rep.critical_count }} Crit</span>{% endif %}
+                          {% if rep.high_count > 0 %}<span class="badge bg-warning text-dark me-1">{{ rep.high_count }} High</span>{% endif %}
+                          {% if rep.medium_count > 0 %}<span class="badge bg-info text-dark me-1">{{ rep.medium_count }} Med</span>{% endif %}
+                          {% if rep.total_signals_count == 0 %}<span class="badge bg-success-subtle text-success">Clean (0)</span>{% endif %}
+                        </td>
+                        <td>
+                          <span class="badge {% if rep.human_outcome == 'CLEARED' %}bg-success{% elif rep.human_outcome == 'REJECTED' %}bg-danger{% elif rep.human_outcome == 'FLAGGED' or rep.human_outcome == 'ESCALATED_HOD' %}bg-warning text-dark{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                            {{ rep.get_human_outcome_display }}
+                          </span>
+                        </td>
+                        <td class="text-end pe-2">
+                          <a href="{% url 'integrity:anomaly_report_detail' rep.report_id %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-layout-text-window-reverse me-1"></i> Inspect
+                          </a>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="p-3 bg-light rounded text-center small text-muted">
+                No anomaly reports recorded yet. Click "Scan Documents" to run the anti-tampering verification engine.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Clarification Action Block (Student only, when NEED_CLARIFICATION) -->
+      {% if clarification_form and is_owner %}
+      <div class="card border-warning shadow-sm mb-4">
+        <div class="card-header bg-warning-subtle text-warning-emphasis fw-bold py-3">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i> Respond to Clarification Request
+        </div>
+        <div class="card-body">
+          <div class="alert alert-light border mb-3">
+            <strong>Reviewer Note:</strong>
+            <p class="mb-0 text-muted">{{ ticket.clarification_requested_notes|default:"Please provide additional information or clearer evidence." }}</p>
+          </div>
+          <form method="post" action="{% url 'benefits:ticket_clarification_submit' ticket.id %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Your Response <span class="text-danger">*</span></label>
+              {{ clarification_form.clarification_notes }}
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Upload Additional / Corrected Document</label>
+              {{ clarification_form.additional_document }}
+              <div class="form-text">PDF, PNG, JPG (max 5MB). New evidence will be added as a versioned attachment.</div>
+            </div>
+            <button type="submit" class="btn btn-warning">
+              <i class="bi bi-send me-1"></i> Submit Clarification
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Appeal Action Block (Student only, when REJECTED & not appealed) -->
+      {% if appeal_form and is_owner %}
+      <div class="card border-danger shadow-sm mb-4">
+        <div class="card-header bg-danger-subtle text-danger-emphasis fw-bold py-3">
+          <i class="bi bi-arrow-counterclockwise me-2"></i> File Appeal Against Rejection
+        </div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">
+            You may appeal this rejection to the Department Head if you believe there was an error in fact or special circumstances were overlooked.
+          </p>
+          <form method="post" action="{% url 'benefits:ticket_appeal_submit' ticket.id %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Reason for Appeal <span class="text-danger">*</span></label>
+              {{ appeal_form.appeal_reason }}
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Additional Supporting Proof (Optional)</label>
+              {{ appeal_form.appeal_document }}
+            </div>
+            <button type="submit" class="btn btn-danger">
+              <i class="bi bi-shield-exclamation me-1"></i> Submit Formal Appeal
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Append-Only Audit Timeline -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-clock-history text-primary me-2"></i> Append-Only Audit Trail
+        </div>
+        <div class="card-body">
+          <div class="timeline">
+            {% for event in timeline %}
+            <div class="d-flex gap-3 mb-3 pb-3 border-bottom position-relative">
+              <div class="text-primary mt-1">
+                <i class="bi bi-circle-fill" style="font-size: 0.6rem;"></i>
+              </div>
+              <div class="flex-grow-1">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-semibold text-dark">{{ event.action }}</span>
+                  <span class="text-muted small">{{ event.created_at|date:"d M Y, H:i" }}</span>
+                </div>
+                <div class="small text-muted">
+                  by <strong>{{ event.actor.display_name|default:"System" }}</strong>
+                  {% if event.previous_status and event.new_status %}
+                    &bull; <span class="badge bg-light text-dark border">{{ event.previous_status }} &rarr; {{ event.new_status }}</span>
+                  {% endif %}
+                </div>
+                {% if event.notes %}
+                  <div class="small text-secondary mt-1 bg-light p-2 rounded">{{ event.notes }}</div>
+                {% endif %}
+              </div>
+            </div>
+            {% empty %}
+            <div class="text-muted small">No audit history recorded.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Student Card, Review Notes, Adjustment Status -->
+    <div class="col-12 col-lg-4">
+      <!-- Student Profile Card -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-person text-primary me-2"></i> Student Details
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">USN</span>
+            <span class="fw-bold font-monospace">{{ ticket.student.usn }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Full Name</span>
+            <span class="fw-semibold">{{ ticket.student.full_name }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Department & Cohort</span>
+            <span>{{ ticket.student.department.name }} &bull; Sem {{ ticket.student.semester }} (Sec {{ ticket.student.section }})</span>
+          </div>
+          <div>
+            <span class="text-muted small d-block">Email</span>
+            <span class="small">{{ ticket.student.email }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 9: Deadline & Extension Management Card -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold d-flex justify-content-between align-items-center">
+          <div><i class="bi bi-clock-history text-primary me-2"></i>Deadline &amp; Extensions</div>
+          <span class="badge {% if deadline_dossier.urgency == 'EXPIRED' %}bg-danger{% elif deadline_dossier.urgency == 'WARNING_48H' %}bg-warning text-dark{% else %}bg-success-subtle text-success{% endif %}">
+            {{ deadline_dossier.status_label }}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">Effective Submission Deadline</span>
+            <span class="fw-bold">{{ deadline_dossier.effective_deadline|date:"d M Y, H:i" }}</span>
+            {% if deadline_dossier.has_approved_extension %}
+              <div class="small text-info mt-1"><i class="bi bi-info-circle me-1"></i>Extended from {{ deadline_dossier.original_deadline|date:"d M Y" }}</div>
+            {% endif %}
+          </div>
+
+          <!-- Existing Extensions List -->
+          {% if extensions %}
+          <div class="mt-3">
+            <span class="text-muted small fw-semibold d-block mb-1">Extension Requests:</span>
+            {% for ext in extensions %}
+            <div class="p-2 mb-2 rounded bg-light border small">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">+{{ ext.requested_days }} Days Requested</span>
+                <span class="badge {% if ext.status == 'APPROVED' %}bg-success{% elif ext.status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                  {{ ext.get_status_display }}
+                </span>
+              </div>
+              <div class="text-muted mt-1">{{ ext.reason }}</div>
+
+              <!-- HOD Review Controls for Pending Extension -->
+              {% if is_hod or is_admin %}
+                {% if ext.status == 'PENDING' %}
+                <form method="POST" action="{% url 'benefits:extension_review' ext.id %}" class="mt-2 pt-2 border-top">
+                  {% csrf_token %}
+                  <div class="mb-2">
+                    <input type="text" name="decision_notes" class="form-control form-control-sm" placeholder="Review remarks / conditions">
+                  </div>
+                  <div class="d-flex gap-2">
+                    <button type="submit" name="decision" value="APPROVED" class="btn btn-sm btn-success flex-fill">
+                      <i class="bi bi-check-lg"></i> Approve (+{{ ext.requested_days }}d)
+                    </button>
+                    <button type="submit" name="decision" value="REJECTED" class="btn btn-sm btn-outline-danger flex-fill">
+                      <i class="bi bi-x-lg"></i> Reject
+                    </button>
+                  </div>
+                </form>
+                {% endif %}
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <!-- Request Extension Form for Student / Assigned Lecturer -->
+          {% if not deadline_dossier.has_pending_extension and ticket.status not in 'APPROVED,REJECTED' %}
+            {% if is_owner or is_lecturer or is_admin %}
+            <button class="btn btn-outline-primary btn-sm w-100 mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#extensionFormCollapse">
+              <i class="bi bi-plus-circle me-1"></i> Request Deadline Extension
+            </button>
+            <div class="collapse mt-2" id="extensionFormCollapse">
+              <form method="POST" action="{% url 'benefits:ticket_request_extension' ticket.id %}" class="p-3 bg-light rounded border">
+                {% csrf_token %}
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Days to Extend (Working Days):</label>
+                  <select name="requested_days" class="form-select form-select-sm">
+                    <option value="2">+2 Working Days</option>
+                    <option value="3" selected>+3 Working Days</option>
+                    <option value="5">+5 Working Days</option>
+                    <option value="7">+7 Working Days</option>
+                  </select>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Reason for Request *</label>
+                  <textarea name="reason" rows="2" class="form-control form-control-sm" required placeholder="Explain why extension is required..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary w-100">Submit Extension Request</button>
+              </form>
+            </div>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Phase 9: Medical Exception Case Review Card -->
+      {% if exception_case %}
+      <div class="card shadow-sm border-0 mb-4 border-start border-4 border-danger">
+        <div class="card-header bg-white py-3 fw-bold text-danger d-flex justify-content-between align-items-center">
+          <div><i class="bi bi-heart-pulse-fill me-2"></i>Medical Exception Dossier</div>
+          <span class="badge {% if exception_case.decision == 'GRANTED' %}bg-success{% elif exception_case.decision == 'DENIED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+            {{ exception_case.get_decision_display }}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">Category</span>
+            <span class="fw-semibold">{{ exception_case.get_exception_category_display }}</span>
+          </div>
+          {% if exception_case.hospital_clinic_name %}
+          <div class="mb-2">
+            <span class="text-muted small d-block">Hospital / Clinic</span>
+            <span>{{ exception_case.hospital_clinic_name }}</span>
+          </div>
+          {% endif %}
+          <div class="mb-2">
+            <span class="text-muted small d-block">Explanation</span>
+            <div class="small bg-light p-2 rounded">{{ exception_case.explanation }}</div>
+          </div>
+
+          <!-- HOD Adjudication Controls for Exception -->
+          {% if is_hod or is_admin %}
+            {% if exception_case.decision == 'PENDING' %}
+            <form method="POST" action="{% url 'benefits:exception_review' exception_case.id %}" class="mt-3 pt-3 border-top">
+              {% csrf_token %}
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">HOD Exception Notes *</label>
+                <textarea name="decision_notes" rows="2" class="form-control form-control-sm" required placeholder="Justification for compassionate / medical exception..."></textarea>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="submit" name="decision" value="GRANTED" class="btn btn-sm btn-success flex-fill">
+                  <i class="bi bi-check-circle me-1"></i> Grant Exception
+                </button>
+                <button type="submit" name="decision" value="DENIED" class="btn btn-sm btn-danger flex-fill">
+                  <i class="bi bi-x-circle me-1"></i> Deny Exception
+                </button>
+              </div>
+            </form>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Phase 9: Student Appeal Dossier Card -->
+      {% if appeal_dossier %}
+      <div class="card shadow-sm border-0 mb-4 border-start border-4 border-warning">
+        <div class="card-header bg-white py-3 fw-bold text-dark d-flex justify-content-between align-items-center">
+          <div><i class="bi bi-arrow-repeat text-warning me-2"></i>Formal Student Appeal</div>
+          <span class="badge {% if appeal_dossier.status == 'UPHELD' %}bg-success{% elif appeal_dossier.status == 'DISMISSED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+            {{ appeal_dossier.get_status_display }}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">Appeal Number</span>
+            <span class="fw-bold font-monospace">{{ appeal_dossier.appeal_number }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Appeal Grounds</span>
+            <div class="small bg-light p-2 rounded">{{ appeal_dossier.appeal_reason }}</div>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Submitted Date</span>
+            <span class="small">{{ appeal_dossier.submitted_at|date:"d M Y, H:i" }}</span>
+          </div>
+
+          <!-- HOD Adjudication Controls for Appeal -->
+          {% if is_hod or is_admin %}
+            {% if appeal_dossier.status == 'PENDING' %}
+            <form method="POST" action="{% url 'benefits:appeal_review' appeal_dossier.id %}" class="mt-3 pt-3 border-top">
+              {% csrf_token %}
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">HOD Appeal Adjudication Notes *</label>
+                <textarea name="decision_reason" rows="2" class="form-control form-control-sm" required placeholder="Official justification for upholding or dismissing appeal..."></textarea>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="submit" name="decision" value="UPHELD" class="btn btn-sm btn-success flex-fill">
+                  <i class="bi bi-check-circle me-1"></i> Uphold Appeal (Approve)
+                </button>
+                <button type="submit" name="decision" value="DISMISSED" class="btn btn-sm btn-danger flex-fill">
+                  <i class="bi bi-x-circle me-1"></i> Dismiss Appeal
+                </button>
+              </div>
+            </form>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Attendance Adjustment Status Card (if applied) -->
+      {% if adjustment %}
+      <div class="card shadow-sm border-0 mb-4 border-start border-success border-4">
+        <div class="card-header bg-white py-3 fw-bold text-success">
+          <i class="bi bi-check2-circle me-2"></i> Attendance Credit Applied
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">Adjustment Type</span>
+            <span class="badge bg-success-subtle text-success fw-bold">{{ adjustment.get_adjustment_type_display }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Affected Sessions</span>
+            <span class="fw-bold h5 text-dark">{{ adjustment.affected_sessions_count }} Session{{ adjustment.affected_sessions_count|pluralize }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Approved By</span>
+            <span class="small">{{ adjustment.approved_by.display_name }} &bull; {{ adjustment.approved_at|date:"d M Y" }}</span>
+          </div>
+          <div>
+            <span class="text-muted small d-block">Policy Effect</span>
+            <div class="small text-muted">{{ adjustment.policy_effect }}</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Lecturer Recommendation Card (if reviewed) -->
+      {% if ticket.lecturer_recommendation %}
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-person-check text-info me-2"></i> Lecturer Verification
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">Recommendation</span>
+            {% if ticket.lecturer_recommendation == 'RECOMMENDED' %}
+              <span class="badge bg-success-subtle text-success">Recommended for Approval</span>
+            {% elif ticket.lecturer_recommendation == 'NOT_RECOMMENDED' %}
+              <span class="badge bg-danger-subtle text-danger">Not Recommended</span>
+            {% else %}
+              <span class="badge bg-warning-subtle text-warning">Needs Information</span>
+            {% endif %}
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Reviewed By</span>
+            <span class="small">{{ ticket.lecturer_reviewer.display_name }} &bull; {{ ticket.lecturer_reviewed_at|date:"d M Y, H:i" }}</span>
+          </div>
+          <div>
+            <span class="text-muted small d-block">Comments</span>
+            <div class="small bg-light p-2 rounded">{{ ticket.lecturer_comments }}</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- HOD Decision Card (if decided) -->
+      {% if ticket.hod_decision %}
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-shield-check text-primary me-2"></i> HOD Decision
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <span class="text-muted small d-block">Decision</span>
+            <span class="fw-bold">{{ ticket.get_hod_decision_display }}</span>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">Decided By</span>
+            <span class="small">{{ ticket.hod_decision_by.display_name }} &bull; {{ ticket.hod_decided_at|date:"d M Y, H:i" }}</span>
+          </div>
+          {% if ticket.exception_granted %}
+          <div class="mb-2">
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Special Exception Granted</span>
+          </div>
+          {% endif %}
+          <div>
+            <span class="text-muted small d-block">Decision Justification</span>
+            <div class="small bg-light p-2 rounded">{{ ticket.hod_decision_reason }}</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

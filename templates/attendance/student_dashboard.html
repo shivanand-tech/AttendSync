@@ -1,0 +1,425 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Attendance Dashboard — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <!-- Stitch Header Banner -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 pb-3 border-bottom gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:student_dashboard' %}">AttendSync</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">My Attendance</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h1 class="h3 font-headline fw-bold text-white mb-0">Student Attendance Portal</h1>
+        <span class="as-meta-pill as-meta-pill-mono">
+          <i class="bi bi-person-badge"></i> {{ student.usn }}
+        </span>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="as-meta-pill">{{ student.full_name }}</span>
+        <span class="as-meta-pill">{{ student.department.name }}</span>
+        <span class="as-meta-pill">Semester {{ student.semester }} &middot; Sec {{ student.section }}</span>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge {% if overall.is_shortage %}bg-danger{% else %}bg-success{% endif %} fs-6 px-3 py-2">
+        <i class="bi {% if overall.is_shortage %}bi-exclamation-octagon-fill{% else %}bi-patch-check-fill{% endif %} me-1"></i>
+        85% Policy: {{ overall.status_band|upper }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Critical Warning Alert if below 85% -->
+  {% if overall.is_shortage %}
+  <div class="alert alert-danger border-start border-danger border-4 mb-4" role="alert">
+    <div class="d-flex align-items-start gap-3">
+      <i class="bi bi-exclamation-triangle-fill fs-2 text-danger flex-shrink-0"></i>
+      <div class="flex-grow-1">
+        <h5 class="alert-heading fw-bold mb-1">Attendance Shortage Alert — Below 85% College Requirement</h5>
+        <p class="mb-2">
+          Your current attendance is <strong class="tabular-nums">{{ overall.effective_percentage }}%</strong>, which is <strong class="tabular-nums">{{ overall.shortage_deficit }}%</strong> below the mandatory college threshold of {{ min_attendance_threshold }}%.
+        </p>
+        <div class="p-2 as-sim-box small">
+          <i class="bi bi-calculator text-info me-1"></i>
+          <strong>Recovery Plan:</strong> {{ overall.classes_needed_text }}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="alert alert-success border-start border-success border-4 mb-4" role="alert">
+    <div class="d-flex align-items-center gap-3">
+      <i class="bi bi-shield-check fs-2 text-success flex-shrink-0"></i>
+      <div>
+        <h6 class="fw-bold mb-1">Attendance Compliance Satisfied</h6>
+        <div class="small">
+          {{ overall.classes_needed_text }}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Metric Summary Cards -->
+  <div class="row g-3 mb-4">
+    <!-- Overall Percentage Card -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card {% if overall.effective_percentage >= 85 %}as-kpi-accent-success{% elif overall.effective_percentage >= 75 %}as-kpi-accent-warning{% else %}as-kpi-accent-danger{% endif %} h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Effective Attendance</span>
+          <span class="badge {% if overall.effective_percentage >= 85 %}bg-success-subtle text-success{% elif overall.effective_percentage >= 75 %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}">
+            Min 85% Req
+          </span>
+        </div>
+        <div class="d-flex align-items-baseline gap-2 mb-2">
+          <span class="display-6 font-headline fw-bold tabular-nums {% if overall.effective_percentage >= 85 %}text-success{% elif overall.effective_percentage >= 75 %}text-warning{% else %}text-danger{% endif %}">
+            {{ overall.effective_percentage }}%
+          </span>
+        </div>
+        <div class="progress as-progress-track" style="height: 6px;">
+          <div class="progress-bar {% if overall.effective_percentage >= 85 %}bg-success{% elif overall.effective_percentage >= 75 %}bg-warning{% else %}bg-danger{% endif %}"
+               role="progressbar" style="width: {{ overall.effective_percentage }}%;" aria-valuenow="{{ overall.effective_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        <div class="small text-muted mt-2 tabular-nums">
+          Physical: <strong class="text-white">{{ overall.physical_percentage }}%</strong> | Adjusted: <strong class="text-white">{{ overall.adjusted_percentage }}%</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conducted vs Attended -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-primary h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Sessions Attended</span>
+          <div class="as-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-check2-circle"></i></div>
+        </div>
+        <div class="display-6 font-headline fw-bold text-white tabular-nums mb-2">
+          {{ overall.physical_present }} <span class="fs-6 text-muted fw-normal">/ {{ overall.total_conducted }} classes</span>
+        </div>
+        <div class="small text-muted">
+          Total conducted sessions across all subjects
+        </div>
+      </div>
+    </div>
+
+    <!-- Absences -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-danger h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Classes Missed</span>
+          <div class="as-kpi-icon bg-danger-subtle text-danger"><i class="bi bi-x-circle"></i></div>
+        </div>
+        <div class="display-6 font-headline fw-bold text-danger tabular-nums mb-2">
+          {{ overall.physical_absent }} <span class="fs-6 text-muted fw-normal">unexcused</span>
+        </div>
+        <div class="small text-muted">
+          Directly impacts attendance deficit
+        </div>
+      </div>
+    </div>
+
+    <!-- Approved Benefits -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-cyan h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Approved Benefits</span>
+          <div class="as-kpi-icon bg-info-subtle text-info"><i class="bi bi-award"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2 mb-2">
+          <span class="display-6 font-headline fw-bold text-info tabular-nums">
+            {{ overall.approved_od|add:overall.excused_medical }}
+          </span>
+          <span class="text-muted small tabular-nums">({{ overall.approved_od }} OD, {{ overall.excused_medical }} Med)</span>
+        </div>
+        <div class="small text-muted">
+          Policy: {{ policy.get_od_calculation_rule_display }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive What-If Simulator & Analytics Row -->
+  <div class="row g-4 mb-4">
+    <!-- What-If Attendance Simulator -->
+    <div class="col-12 col-lg-5">
+      <div class="card h-100">
+        <div class="card-header py-3">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-calculator-fill text-primary"></i>
+            <h5 class="fw-bold mb-0 text-white">What-If Attendance Simulator</h5>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small mb-3">
+            Plan your upcoming attendance: simulate attending or missing future classes to project your new attendance percentage against the 85% rule.
+          </p>
+          <form method="get" class="row g-3">
+            <div class="col-6">
+              <label for="sim_attended" class="form-label small fw-semibold">Upcoming Attended</label>
+              <div class="input-group">
+                <span class="input-group-text text-success"><i class="bi bi-plus-lg"></i></span>
+                <input type="number" min="0" max="1000" class="form-control font-mono" id="sim_attended" name="sim_attended" value="{{ what_if_attended }}">
+              </div>
+            </div>
+            <div class="col-6">
+              <label for="sim_missed" class="form-label small fw-semibold">Upcoming Missed</label>
+              <div class="input-group">
+                <span class="input-group-text text-danger"><i class="bi bi-dash-lg"></i></span>
+                <input type="number" min="0" max="1000" class="form-control font-mono" id="sim_missed" name="sim_missed" value="{{ what_if_missed }}">
+              </div>
+            </div>
+            <div class="col-12 d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                <i class="bi bi-play-circle me-1"></i> Calculate Simulation
+              </button>
+              {% if what_if_result %}
+              <a href="{% url 'attendance:student_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+                Reset
+              </a>
+              {% endif %}
+            </div>
+          </form>
+
+          {% if what_if_result %}
+          <div class="mt-4 p-3 as-sim-box">
+            <h6 class="fw-bold text-white mb-2">Simulation Outcome:</h6>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small">Projected Percentage:</span>
+              <span class="fw-bold fs-5 font-headline tabular-nums {% if what_if_result.projected_percentage >= 85 %}text-success{% elif what_if_result.projected_percentage >= 75 %}text-warning{% else %}text-danger{% endif %}">
+                {{ what_if_result.projected_percentage }}%
+              </span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small">Projected Sessions:</span>
+              <span class="small fw-semibold text-white tabular-nums">{{ what_if_result.projected_present }} / {{ what_if_result.projected_conducted }} classes</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small">Net Change:</span>
+              <span class="small fw-bold tabular-nums {% if what_if_result.percentage_delta >= 0 %}text-success{% else %}text-danger{% endif %}">
+                {% if what_if_result.percentage_delta >= 0 %}+{% endif %}{{ what_if_result.percentage_delta }}%
+              </span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="text-muted small">85% Compliance:</span>
+              <span class="badge {% if what_if_result.meets_85_threshold %}bg-success{% else %}bg-danger{% endif %}">
+                {% if what_if_result.meets_85_threshold %}Compliant (&ge;85%){% else %}Shortage (&lt;85%){% endif %}
+              </span>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Attendance Chart Analytics -->
+    <div class="col-12 col-lg-7">
+      <div class="card h-100">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-bar-chart-line-fill text-primary"></i>
+            <h5 class="fw-bold mb-0 text-white">Subject-Wise Attendance vs 85% Target</h5>
+          </div>
+          <span class="badge bg-primary-subtle text-primary font-mono">Target: 85%</span>
+        </div>
+        <div class="card-body">
+          <canvas id="studentAttendanceChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subject-Wise Detailed Breakdown Table -->
+  <div class="card mb-4">
+    <div class="card-header py-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0 text-white">Course-By-Course Attendance Breakdown</h5>
+        <span class="text-muted small">Weighted Aggregate System</span>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Course Code</th>
+            <th>Course Title</th>
+            <th class="text-center">Conducted</th>
+            <th class="text-center">Present</th>
+            <th class="text-center">Absent</th>
+            <th class="text-center">Approved OD</th>
+            <th>Physical %</th>
+            <th>Adjusted %</th>
+            <th>Status</th>
+            <th>85% Margin</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sub in overall.subject_details %}
+          <tr>
+            <td class="font-mono fw-bold text-info">{{ sub.subject_code }}</td>
+            <td class="text-white">{{ sub.subject_name }}</td>
+            <td class="text-center tabular-nums">{{ sub.total_conducted }}</td>
+            <td class="text-center text-success fw-semibold tabular-nums">{{ sub.physical_present }}</td>
+            <td class="text-center text-danger fw-semibold tabular-nums">{{ sub.physical_absent }}</td>
+            <td class="text-center text-info tabular-nums">{{ sub.approved_od }}</td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-semibold tabular-nums text-white">{{ sub.physical_percentage }}%</span>
+                <div class="progress as-progress-track flex-grow-1" style="height: 6px; min-width: 60px;">
+                  <div class="progress-bar {% if sub.physical_percentage >= 85 %}bg-success{% elif sub.physical_percentage >= 75 %}bg-warning{% else %}bg-danger{% endif %}"
+                       style="width: {{ sub.physical_percentage }}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="fw-bold text-white tabular-nums">{{ sub.adjusted_percentage }}%</span>
+            </td>
+            <td>
+              <span class="badge {% if sub.status_band == 'Healthy' %}bg-success-subtle text-success{% elif sub.status_band == 'Minimum Met' %}bg-primary-subtle text-primary{% elif sub.status_band == 'Warning' %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}">
+                {{ sub.status_band }}
+              </span>
+            </td>
+            <td class="small tabular-nums">
+              {% if sub.is_shortage %}
+                <span class="text-danger fw-semibold">Need {{ sub.classes_needed }} classes</span>
+              {% else %}
+                <span class="text-success">Can miss {{ sub.safe_missable_classes }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="10" class="text-center py-4 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+              No subject attendance sessions recorded yet for this semester.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Sessions Activity Feed -->
+  <div class="card">
+    <div class="card-header py-3">
+      <h5 class="fw-bold mb-0 text-white">Recent Conducted Sessions Log</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Period</th>
+            <th>Subject</th>
+            <th>Lecturer</th>
+            <th>Session Type</th>
+            <th>Physical Status</th>
+            <th>Adjustment Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recent_records %}
+          <tr>
+            <td class="fw-semibold text-white tabular-nums">{{ r.session.date|date:"d M Y" }}</td>
+            <td class="tabular-nums">Period {{ r.session.period_number }}</td>
+            <td><strong class="font-mono text-info">{{ r.session.subject.code }}</strong> - {{ r.session.subject.name }}</td>
+            <td>{{ r.session.lecturer.name }}</td>
+            <td><span class="badge bg-secondary-subtle text-secondary">{{ r.session.get_session_type_display }}</span></td>
+            <td>
+              {% if r.physical_status == 'PRESENT' %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i> Present</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-circle me-1"></i> Absent</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.adjustment_status == 'APPROVED_OD' %}
+                <span class="badge bg-info-subtle text-info"><i class="bi bi-award me-1"></i> Approved OD Benefit</span>
+              {% elif r.adjustment_status == 'EXCUSED_MEDICAL' %}
+                <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-bandaid me-1"></i> Excused Medical</span>
+              {% else %}
+                <span class="text-muted small">None</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-4 text-muted">
+              No recent session logs available.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/chart.min.js' %}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('studentAttendanceChart');
+    if (!ctx) return;
+
+    const labels = {{ chart_labels|safe }};
+    const physicalData = {{ chart_physical|safe }};
+    const adjustedData = {{ chart_adjusted|safe }};
+
+    if (labels.length === 0) return;
+
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Physical Attendance %',
+            data: physicalData,
+            backgroundColor: 'rgba(59, 130, 246, 0.75)',
+            borderColor: '#3B82F6',
+            borderWidth: 1,
+            borderRadius: 4
+          },
+          {
+            label: 'Adjusted Attendance % (OD/Medical)',
+            data: adjustedData,
+            backgroundColor: 'rgba(78, 222, 163, 0.75)',
+            borderColor: '#4EDEA3',
+            borderWidth: 1,
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            labels: { color: '#94A3B8' }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#94A3B8' },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          },
+          y: {
+            beginAtZero: true,
+            max: 100,
+            ticks: {
+              color: '#94A3B8',
+              callback: function(value) { return value + "%"; }
+            },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

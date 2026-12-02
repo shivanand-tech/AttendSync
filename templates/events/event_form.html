@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'events:event_list' %}">College Events</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">{{ title }}</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">{{ title }}</h1>
+      <p class="text-muted mb-0">Define event schedule, venue, eligibility rules, and linked benefit policies.</p>
+    </div>
+    <a href="{% url 'events:event_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Events
+    </a>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-9">
+      <div class="card">
+        <div class="card-header py-3">
+          <h5 class="fw-bold mb-0 text-white"><i class="bi bi-calendar-plus text-primary me-2"></i>Event Configuration</h5>
+        </div>
+        <div class="card-body p-4">
+          <form method="post">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger mb-4">
+                {% for err in form.non_field_errors %}
+                  <div><i class="bi bi-exclamation-circle me-1"></i> {{ err }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-semibold">Event Code <span class="text-danger">*</span></label>
+                {{ form.code }}
+                {% if form.code.errors %}<div class="text-danger small mt-1">{{ form.code.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-12 col-md-8">
+                <label class="form-label fw-semibold">Event Name <span class="text-danger">*</span></label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>{% endif %}
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Event Type</label>
+                {{ form.event_type }}
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Linked Benefit Category</label>
+                {{ form.category }}
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Organizer (Club/Society) <span class="text-danger">*</span></label>
+                {{ form.organizer }}
+                {% if form.organizer.errors %}<div class="text-danger small mt-1">{{ form.organizer.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Host Institution <span class="text-danger">*</span></label>
+                {{ form.institution }}
+                {% if form.institution.errors %}<div class="text-danger small mt-1">{{ form.institution.errors.0 }}</div>{% endif %}
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-semibold">Start Date <span class="text-danger">*</span></label>
+                {{ form.start_date }}
+                {% if form.start_date.errors %}<div class="text-danger small mt-1">{{ form.start_date.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-semibold">End Date <span class="text-danger">*</span></label>
+                {{ form.end_date }}
+                {% if form.end_date.errors %}<div class="text-danger small mt-1">{{ form.end_date.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-semibold">Event Status</label>
+                {{ form.event_status }}
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Venue / Location <span class="text-danger">*</span></label>
+              {{ form.location }}
+              {% if form.location.errors %}<div class="text-danger small mt-1">{{ form.location.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Event Description <span class="text-danger">*</span></label>
+              {{ form.description }}
+              {% if form.description.errors %}<div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Planned Session / Period Schedule</label>
+              {{ form.session_dates_periods }}
+              <div class="form-text text-muted">e.g. "2026-10-15: Periods 1-4; 2026-10-16: Full Day"</div>
+            </div>
+
+            <!-- Eligibility Controls -->
+            <div class="as-sim-box p-3 mb-4">
+              <div class="fw-semibold text-white mb-2">Participation Eligibility Rules</div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Eligible Semesters</label>
+                {{ form.eligible_semesters }}
+                <div class="form-text text-muted">Comma-separated semesters (e.g. 1,2,3,4,5,6,7,8).</div>
+              </div>
+
+              <div>
+                <label class="form-label small fw-semibold">Eligible Departments (Leave empty to permit all departments)</label>
+                <div class="d-flex flex-wrap gap-3 p-2 rounded border" style="background-color: var(--as-surface);">
+                  {% for dept in form.eligible_departments %}
+                    <div class="form-check">
+                      {{ dept.tag }}
+                      <label class="form-check-label small text-white" for="{{ dept.id_for_label }}">
+                        {{ dept.choice_label }}
+                      </label>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+              <a href="{% url 'events:event_list' %}" class="btn btn-outline-secondary">Cancel</a>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-save me-1"></i> Save Event
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

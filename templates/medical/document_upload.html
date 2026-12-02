@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% block title %}Upload Medical Evidence — {{ ticket.ticket_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Breadcrumb & Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="text-decoration-none text-muted small">
+        <i class="bi bi-arrow-left me-1"></i> Back to Ticket {{ ticket.ticket_number }}
+      </a>
+      <h3 class="fw-bold mb-1 mt-1">
+        <i class="bi bi-file-earmark-medical text-primary me-2"></i>Medical Evidence Upload &amp; OCR
+      </h3>
+      <p class="text-muted small mb-0">
+        Attach clinical certificates, prescriptions, or hospital discharge summaries to ticket <span class="font-monospace fw-semibold">{{ ticket.ticket_number }}</span>
+      </p>
+    </div>
+    <div>
+      <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="btn btn-outline-secondary">
+        <i class="bi bi-x-circle me-1"></i> Cancel
+      </a>
+    </div>
+  </div>
+
+  <!-- Medical Privacy & Accuracy Banner -->
+  <div class="alert alert-primary d-flex align-items-start gap-3 shadow-sm mb-4">
+    <i class="bi bi-shield-lock-fill fs-3 text-primary mt-1"></i>
+    <div>
+      <div class="fw-bold">Confidential Medical Document Processing (HIPAA/FERPA Aligned Institutional Policy)</div>
+      <div class="small text-muted mb-1">
+        This document will be stored in secure, private institutional storage and processed by our multimodal handwriting transcription engine.
+      </div>
+      <div class="small">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-2">Private Storage</span>
+        <span class="badge bg-success-subtle text-success border border-success-subtle me-2">Version Controlled</span>
+        <span class="badge bg-warning-subtle text-warning border border-warning-subtle me-2">Strict Accuracy [Unclear] Markers</span>
+        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Human Verification Required</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Upload Form -->
+    <div class="col-12 col-lg-7">
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3">
+          <h5 class="card-title fw-bold mb-0">
+            <i class="bi bi-cloud-arrow-up text-primary me-2"></i>Upload New Medical Evidence
+          </h5>
+        </div>
+        <div class="card-body">
+          <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger py-2 small">
+                {% for err in form.non_field_errors %}<div>{{ err }}</div>{% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Document Type <span class="text-danger">*</span></label>
+              {{ form.document_type }}
+              <div class="form-text small">Select the category that best matches your clinical document.</div>
+              {% if form.document_type.errors %}
+                <div class="text-danger small">{{ form.document_type.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Medical Scan / PDF / Photo <span class="text-danger">*</span></label>
+              {{ form.file }}
+              <div class="form-text small">
+                Supported formats: <strong>PDF, PNG, JPG, JPEG</strong>. Maximum file size: <strong>10MB</strong>.
+              </div>
+              {% if form.file.errors %}
+                <div class="text-danger small">{{ form.file.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Student Notes / Context (Optional)</label>
+              {{ form.notes }}
+              <div class="form-text small">
+                Mention the clinic/hospital name or physician if known to help match transcription.
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center pt-2">
+              <span class="text-muted small">
+                <i class="bi bi-info-circle me-1"></i> Multimodal OCR runs immediately upon upload.
+              </span>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-upload me-1"></i> Upload &amp; Run OCR
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Ticket Summary & Version History -->
+    <div class="col-12 col-lg-5">
+      <!-- Ticket Context Card -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-info-square text-secondary me-2"></i> Linked Claim Details
+        </div>
+        <div class="card-body">
+          <dl class="row mb-0 small">
+            <dt class="col-sm-5 text-muted">Ticket Number</dt>
+            <dd class="col-sm-7 font-monospace fw-bold text-primary">{{ ticket.ticket_number }}</dd>
+
+            <dt class="col-sm-5 text-muted">Student</dt>
+            <dd class="col-sm-7 fw-semibold">{{ ticket.student.user.full_name }} ({{ ticket.student.usn }})</dd>
+
+            <dt class="col-sm-5 text-muted">Department</dt>
+            <dd class="col-sm-7">{{ ticket.student.department.name }}</dd>
+
+            <dt class="col-sm-5 text-muted">Claim Dates</dt>
+            <dd class="col-sm-7">{{ ticket.start_date|date:"d M Y" }} to {{ ticket.end_date|date:"d M Y" }}</dd>
+
+            <dt class="col-sm-5 text-muted">Category</dt>
+            <dd class="col-sm-7"><span class="badge bg-secondary-subtle text-secondary">{{ ticket.category.name }}</span></dd>
+          </dl>
+        </div>
+      </div>
+
+      <!-- Existing Versioned Medical Docs -->
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-clock-history text-secondary me-2"></i> Document Versions</span>
+          <span class="badge bg-light text-dark border">{{ existing_docs|length }} Version{{ existing_docs|length|pluralize }}</span>
+        </div>
+        <div class="card-body p-0">
+          {% if existing_docs %}
+            <div class="list-group list-group-flush">
+              {% for doc in existing_docs %}
+                <div class="list-group-item p-3">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="font-monospace fw-bold small text-primary">{{ doc.document_id }}</span>
+                    <div>
+                      <span class="badge bg-info-subtle text-info me-1">v{{ doc.version }}</span>
+                      {% if doc.is_latest %}
+                        <span class="badge bg-success-subtle text-success">Latest</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                  <div class="small fw-semibold text-dark">{{ doc.get_document_type_display }}</div>
+                  <div class="small text-muted mb-2">
+                    Uploaded {{ doc.uploaded_at|date:"d M Y, H:i" }} &bull; {{ doc.original_filename }}
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="badge {% if doc.ocr_status == 'COMPLETED' %}bg-success-subtle text-success{% elif doc.ocr_status == 'LOW_CONFIDENCE' %}bg-warning-subtle text-warning{% elif doc.ocr_status == 'FAILED' %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                      {{ doc.get_ocr_status_display }}
+                    </span>
+                    <a href="{% url 'medical:side_by_side_review' doc.document_id %}" class="btn btn-sm btn-outline-primary">
+                      <i class="bi bi-layout-split me-1"></i> Review
+                    </a>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="p-4 text-center text-muted small">
+              <i class="bi bi-file-earmark-x fs-2 d-block mb-2 text-secondary"></i>
+              No medical documents uploaded yet for this ticket.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

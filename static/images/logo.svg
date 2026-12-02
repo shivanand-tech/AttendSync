@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" width="240" height="60" fill="none">
+  <defs>
+    <linearGradient id="attendsync-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <!-- Shield and Check Icon -->
+  <rect x="8" y="8" width="44" height="44" rx="10" fill="url(#attendsync-grad)"/>
+  <path d="M30 18 L40 22 V31 C40 37.5 35.5 41.5 30 43 C24.5 41.5 20 37.5 20 31 V22 Z" fill="#ffffff" fill-opacity="0.18"/>
+  <path d="M25 30 L28.5 33.5 L35 27" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Typography -->
+  <text x="62" y="34" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" letter-spacing="-0.5">Attend<tspan fill="#2563eb">Sync</tspan></text>
+  <text x="63" y="47" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#64748b" letter-spacing="0.8">CAMPUS PORTAL</text>
+</svg>
+

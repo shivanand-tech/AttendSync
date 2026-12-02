@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %}Edit User: {{ target_user.username }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0" style="max-width: 900px;">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'accounts:user_list' %}">User Accounts</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Edit User</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Edit User: {{ target_user.display_name }}</h1>
+      <p class="text-muted mb-0">Username: <code class="text-info">{{ target_user.username }}</code> &bull; Primary ID: <span class="font-mono text-white">{{ target_user.primary_identifier }}</span></p>
+    </div>
+    <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Directory
+    </a>
+  </div>
+
+  {% if is_self %}
+  <div class="alert alert-info small py-2 mb-3">
+    <i class="bi bi-info-circle me-1"></i> You are modifying your own account. Security rules prevent deactivating or demoting yourself.
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header py-3">
+      <h5 class="fw-bold mb-0 text-white"><i class="bi bi-pencil-square text-primary me-2"></i>Account Profile &amp; Permissions</h5>
+    </div>
+    <div class="card-body p-4">
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger py-2 mb-4 small">
+          {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Full Name</label>
+            {{ form.full_name }}
+            {% if form.full_name.errors %}
+              <div class="text-danger small mt-1">{{ form.full_name.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Email Address</label>
+            {{ form.email }}
+            {% if form.email.errors %}
+              <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Assigned Role</label>
+            {{ form.role }}
+            {% if form.role.errors %}
+              <div class="text-danger small mt-1">{{ form.role.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Department</label>
+            {{ form.department }}
+            {% if form.department.errors %}
+              <div class="text-danger small mt-1">{{ form.department.errors.0 }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Student USN</label>
+            {{ form.usn }}
+            {% if form.usn.errors %}
+              <div class="text-danger small mt-1">{{ form.usn.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small">Faculty Employee ID</label>
+            {{ form.faculty_id }}
+            {% if form.faculty_id.errors %}
+              <div class="text-danger small mt-1">{{ form.faculty_id.errors.0 }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <div class="form-check">
+            {{ form.is_active }}
+            <label class="form-check-label fw-semibold small text-white" for="id_is_active">
+              Account Active
+            </label>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center pt-3 border-top gap-2">
+          <a href="{% url 'accounts:user_reset_password' target_user.id %}" class="btn btn-outline-warning btn-sm">
+            <i class="bi bi-key me-1"></i> Reset Password
+          </a>
+          <div class="d-flex gap-2">
+            <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-save me-1"></i> Save Changes
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Attendance Policy Configuration — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="d-flex flex-wrap align-items-end justify-content-between mb-4 pb-3 border-bottom gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'attendance:hod_dashboard' %}">Shortage &amp; Audit Desk</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Attendance Policy</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Attendance Policy Configuration</h1>
+      <p class="text-muted mb-0">Configure attendance percentage rules, OD counting mechanics, and shortage thresholds.</p>
+    </div>
+    <a href="{% url 'attendance:hod_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+    </a>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+      <div class="card">
+        <div class="card-header py-3">
+          <h5 class="fw-bold mb-0 text-white">
+            Policy for {{ department.name|default:"College Default" }}
+          </h5>
+        </div>
+        <div class="card-body p-4">
+          <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger mb-4">
+              {% for error in form.non_field_errors %}
+                <div><i class="bi bi-exclamation-circle me-1"></i> {{ error }}</div>
+              {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="mb-4">
+              <label for="{{ form.min_attendance_pct.id_for_label }}" class="form-label fw-semibold">
+                Mandatory Minimum Attendance Percentage (%) <span class="text-danger">*</span>
+              </label>
+              {{ form.min_attendance_pct }}
+              {% if form.min_attendance_pct.errors %}
+                <div class="text-danger small mt-1">{{ form.min_attendance_pct.errors.0 }}</div>
+              {% endif %}
+              <div class="form-text text-muted">Standard college policy requires at least 85.0% attendance.</div>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-12 col-md-6">
+                <label for="{{ form.healthy_threshold.id_for_label }}" class="form-label fw-semibold">
+                  Healthy Status Threshold (%) <span class="text-danger">*</span>
+                </label>
+                {{ form.healthy_threshold }}
+                {% if form.healthy_threshold.errors %}
+                  <div class="text-danger small mt-1">{{ form.healthy_threshold.errors.0 }}</div>
+                {% endif %}
+                <div class="form-text text-muted">Percentage threshold considered Healthy (e.g. 90.0%).</div>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="{{ form.warning_threshold.id_for_label }}" class="form-label fw-semibold">
+                  Critical Detention Threshold (%) <span class="text-danger">*</span>
+                </label>
+                {{ form.warning_threshold }}
+                {% if form.warning_threshold.errors %}
+                  <div class="text-danger small mt-1">{{ form.warning_threshold.errors.0 }}</div>
+                {% endif %}
+                <div class="form-text text-muted">Shortage boundary below which is Critical shortage (e.g. 75.0%).</div>
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label for="{{ form.od_calculation_rule.id_for_label }}" class="form-label fw-semibold">
+                Approved On-Duty (OD) Calculation Rule <span class="text-danger">*</span>
+              </label>
+              {{ form.od_calculation_rule }}
+              {% if form.od_calculation_rule.errors %}
+                <div class="text-danger small mt-1">{{ form.od_calculation_rule.errors.0 }}</div>
+              {% endif %}
+              <div class="form-text text-muted">
+                Defines how verified event/sports OD benefits affect calculations (Default: Count as Present).
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label for="{{ form.medical_calculation_rule.id_for_label }}" class="form-label fw-semibold">
+                Approved Medical Absence Calculation Rule <span class="text-danger">*</span>
+              </label>
+              {{ form.medical_calculation_rule }}
+              {% if form.medical_calculation_rule.errors %}
+                <div class="text-danger small mt-1">{{ form.medical_calculation_rule.errors.0 }}</div>
+              {% endif %}
+              <div class="form-text text-muted">
+                Defines how approved medical leaves affect calculations (Default: Exclude from Total Conducted Denominator).
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+              <a href="{% url 'attendance:hod_dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-check2-circle me-1"></i> Save Configuration
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

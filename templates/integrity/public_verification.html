@@ -1,0 +1,129 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accreditation Verification — AttendSync</title>
+  <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <style>
+    body {
+      background-color: #f4f6f9;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .verify-card {
+      max-width: 680px;
+      margin: 40px auto;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div class="container my-auto py-5">
+    <div class="card shadow verify-card border-0">
+      <!-- Institutional Top Header -->
+      <div class="card-header bg-dark text-white p-4 text-center">
+        <div class="small text-uppercase tracking-wider text-info mb-1 fw-bold">AttendSync Institutional Accreditation Registry</div>
+        <h4 class="fw-bold mb-0">Official Document Verification</h4>
+      </div>
+
+      <div class="card-body p-4 p-md-5">
+        {% if data.is_found %}
+          <!-- Status Banner -->
+          <div class="text-center mb-4">
+            {% if data.status == 'VALID' %}
+              <div class="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle mb-3" style="width: 72px; height: 72px;">
+                <i class="bi bi-patch-check-fill fs-1"></i>
+              </div>
+              <h4 class="fw-bold text-success mb-1">Officially Accredited &amp; Valid</h4>
+              <p class="text-muted small">This attendance accreditation document is registered in the official institutional ledger.</p>
+            {% elif data.status == 'REVOKED' %}
+              <div class="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3" style="width: 72px; height: 72px;">
+                <i class="bi bi-x-octagon-fill fs-1"></i>
+              </div>
+              <h4 class="fw-bold text-danger mb-1">Document Formally Revoked</h4>
+              <p class="text-muted small">This accreditation certificate has been revoked and is no longer recognized.</p>
+              {% if data.revocation_reason %}
+                <div class="alert alert-danger py-2 small text-start">
+                  <strong>Revocation Reason:</strong> {{ data.revocation_reason }}
+                </div>
+              {% endif %}
+            {% elif data.status == 'SUPERSEDED' %}
+              <div class="d-inline-flex align-items-center justify-content-center bg-warning-subtle text-warning-emphasis rounded-circle mb-3" style="width: 72px; height: 72px;">
+                <i class="bi bi-exclamation-triangle-fill fs-1"></i>
+              </div>
+              <h4 class="fw-bold text-warning-emphasis mb-1">Superseded by Newer Version</h4>
+              <p class="text-muted small">An amended version of this accreditation document has been issued by the institution.</p>
+            {% endif %}
+          </div>
+
+          <!-- Document Attributes (Partially Masked for Privacy - Requirement 8) -->
+          <div class="border rounded p-3 bg-light mb-4">
+            <dl class="row mb-0 small">
+              <dt class="col-sm-5 text-muted">Certificate ID</dt>
+              <dd class="col-sm-7 font-monospace fw-bold text-primary">{{ data.certificate_id }} (v{{ data.version }})</dd>
+
+              <dt class="col-sm-5 text-muted">Student Name</dt>
+              <dd class="col-sm-7 fw-semibold">{{ data.masked_student_name }} <span class="badge bg-secondary-subtle text-secondary ms-1">Masked</span></dd>
+
+              <dt class="col-sm-5 text-muted">Student USN</dt>
+              <dd class="col-sm-7 font-monospace fw-semibold">{{ data.masked_student_usn }}</dd>
+
+              <dt class="col-sm-5 text-muted">Department</dt>
+              <dd class="col-sm-7">{{ data.department_code }}</dd>
+
+              <dt class="col-sm-5 text-muted">Accredited Activity</dt>
+              <dd class="col-sm-7 fw-semibold">{{ data.category_name }}</dd>
+
+              <dt class="col-sm-5 text-muted">Accredited Dates</dt>
+              <dd class="col-sm-7">{{ data.approved_start_date|date:"d M Y" }} to {{ data.approved_end_date|date:"d M Y" }} ({{ data.total_days }} day{{ data.total_days|pluralize }})</dd>
+
+              <dt class="col-sm-5 text-muted">Issue Timestamp</dt>
+              <dd class="col-sm-7">{{ data.issue_timestamp|date:"d M Y, H:i" }} UTC</dd>
+            </dl>
+          </div>
+
+          <!-- Cryptographic Fingerprint -->
+          <div class="p-3 border rounded small font-monospace bg-white">
+            <div class="text-muted mb-1 d-flex justify-content-between">
+              <span>SHA-256 Cryptographic Fingerprint</span>
+              <span class="badge bg-success-subtle text-success">Verified Match</span>
+            </div>
+            <div class="text-break text-secondary">{{ data.sha256_hash }}</div>
+          </div>
+
+        {% else %}
+          <!-- Unrecognized or Invalid QR code -->
+          <div class="text-center py-4">
+            <div class="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3" style="width: 72px; height: 72px;">
+              <i class="bi bi-shield-x fs-1"></i>
+            </div>
+            <h4 class="fw-bold text-danger mb-2">Unrecognized Verification Code</h4>
+            <p class="text-muted small mb-4">
+              The provided token (<code>{{ verification_code|slice:":16" }}...</code>) does not match any registered official accreditation certificate on the institutional ledger. The document may be forged, unissued, or the code was truncated.
+            </p>
+            <div class="alert alert-warning py-2 small">
+              <i class="bi bi-info-circle me-1"></i> If you were provided an official physical or digital certificate, ensure the complete QR code URL was scanned.
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="text-center mt-4">
+          <a href="{% url 'integrity:hash_checker' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-file-earmark-check me-1"></i> Verify PDF File Cryptographic Hash
+          </a>
+        </div>
+      </div>
+
+      <div class="card-footer bg-light p-3 text-center small text-muted">
+        AttendSync Anti-Tampering &amp; Accreditation Engine &bull; Protected under college academic honor code
+      </div>
+    </div>
+  </div>
+</body>
+</html>

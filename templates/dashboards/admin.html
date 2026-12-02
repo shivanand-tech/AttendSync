@@ -1,0 +1,306 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}System Administration & Executive Console{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Stitch Breadcrumb & Top Welcome Header -->
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:admin_dashboard' %}">System Administration</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Executive Console</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-2">System Administration &amp; Executive Console</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="as-meta-pill">{{ request.user.display_name }}</span>
+        <span class="badge bg-danger-subtle text-danger font-mono">SUPER_ADMIN</span>
+        <span class="badge bg-success-subtle text-success"><i class="bi bi-activity me-1"></i>Operational</span>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a href="{% url 'accounts:user_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-person-plus-fill me-1"></i> Provision User
+      </a>
+      <a href="{% url 'reports:hub' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-file-earmark-arrow-down-fill me-1"></i> Reports Center
+      </a>
+    </div>
+  </div>
+
+  <!-- Real Metric Overview Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-primary h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Total Accounts</div>
+            <div class="fs-2 font-headline fw-bold text-white tabular-nums mt-1">{{ total_users }}</div>
+          </div>
+          <div class="as-kpi-icon bg-primary-subtle text-primary">
+            <i class="bi bi-people-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small tabular-nums">
+          <strong class="text-white">{{ active_users }}</strong> Active &bull; <strong class="text-danger">{{ inactive_users }}</strong> Suspended
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-cyan h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Monitored Students</div>
+            <div class="fs-2 font-headline fw-bold text-white tabular-nums mt-1">{{ role_counts.students }}</div>
+          </div>
+          <div class="as-kpi-icon bg-info-subtle text-info">
+            <i class="bi bi-mortarboard-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small tabular-nums">
+          Across <strong class="text-white">{{ dept_count }}</strong> Academic Department(s)
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-success h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Faculty &amp; Leadership</div>
+            <div class="fs-2 font-headline fw-bold text-white tabular-nums mt-1">{{ role_counts.lecturers|add:role_counts.hods }}</div>
+          </div>
+          <div class="as-kpi-icon bg-success-subtle text-success">
+            <i class="bi bi-person-workspace"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small tabular-nums">
+          <strong class="text-white">{{ role_counts.lecturers }}</strong> Lecturers &bull; <strong class="text-white">{{ role_counts.hods }}</strong> HODs
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-success h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small text-uppercase fw-semibold">Accreditation Certificates</div>
+            <div class="fs-2 font-headline fw-bold text-success tabular-nums mt-1">{{ system_metrics.total_certificates }}</div>
+          </div>
+          <div class="as-kpi-icon bg-success-subtle text-success">
+            <i class="bi bi-patch-check-fill"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small tabular-nums">
+          <strong class="text-white">{{ system_metrics.total_tickets }}</strong> Benefit Tickets Evaluated
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cross-Department Analytics & System Status Row -->
+  <div class="row g-4 mb-4">
+    <!-- Department Attendance Comparison Chart -->
+    <div class="col-12 col-lg-8">
+      <div class="card h-100">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-bar-chart-fill text-primary fs-5"></i>
+            <h5 class="card-title fw-bold mb-0 text-white">Cross-Department Attendance Comparison</h5>
+          </div>
+          <span class="badge bg-primary-subtle text-primary">Institutional Benchmarks</span>
+        </div>
+        <div class="card-body">
+          <canvas id="adminDeptChart" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- System Status & Throughput Card -->
+    <div class="col-12 col-lg-4">
+      <div class="card h-100">
+        <div class="card-header py-3">
+          <h5 class="card-title fw-bold mb-0 text-white">
+            <i class="bi bi-cpu-fill text-primary me-1"></i> System Engine Metrics
+          </h5>
+        </div>
+        <div class="card-body p-3">
+          <div class="list-group list-group-flush small">
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-0">
+              <span class="text-muted"><i class="bi bi-calendar4-week me-2"></i>Conducted Class Sessions</span>
+              <span class="fw-bold text-white tabular-nums">{{ system_metrics.total_sessions }}</span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-0">
+              <span class="text-muted"><i class="bi bi-ticket-perforated me-2"></i>Benefit Tickets Processed</span>
+              <span class="fw-bold text-white tabular-nums">{{ system_metrics.total_tickets }}</span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-0">
+              <span class="text-muted"><i class="bi bi-patch-check me-2"></i>Official Certificates Issued</span>
+              <span class="fw-bold text-success tabular-nums">{{ system_metrics.total_certificates }}</span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-0">
+              <span class="text-muted"><i class="bi bi-shield-exclamation me-2"></i>Document Anomalies Flagged</span>
+              <span class="badge {% if system_metrics.anomalies_flagged > 0 %}bg-warning text-dark{% else %}bg-success{% endif %} tabular-nums">
+                {{ system_metrics.anomalies_flagged }}
+              </span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-0">
+              <span class="text-muted"><i class="bi bi-shield-lock me-2"></i>RBAC Enforcement</span>
+              <span class="badge bg-success-subtle text-success">Strict (403 on Violation)</span>
+            </div>
+          </div>
+          <div class="mt-3 pt-2 border-top">
+            <a href="{% url 'reports:export' %}?report_type=AUDIT_REPORT&format=PDF" class="btn btn-outline-primary btn-sm w-100">
+              <i class="bi bi-download me-1"></i> Export Master Audit PDF
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Security & Audit Trail Row -->
+  <div class="row g-4">
+    <!-- Security & Login Events -->
+    <div class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-shield-shaded text-danger fs-5"></i>
+            <h5 class="card-title fw-bold mb-0 text-white">Security &amp; Auth Events</h5>
+          </div>
+          <span class="badge bg-danger-subtle text-danger">Real-Time</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>User</th>
+                <th>Action</th>
+                <th>IP Address</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sec in security_events %}
+              <tr>
+                <td class="text-muted tabular-nums">{{ sec.timestamp|date:"M d H:i" }}</td>
+                <td><strong class="text-white">{{ sec.user.username|default:"Anonymous" }}</strong></td>
+                <td><span class="badge bg-primary-subtle text-primary font-mono">{{ sec.action }}</span></td>
+                <td class="font-mono text-muted">{{ sec.ip_address|default:"Internal" }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-3 text-muted">
+                  No security events logged yet.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent System Audit Trail -->
+    <div class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-journal-text text-info fs-5"></i>
+            <h5 class="card-title fw-bold mb-0 text-white">Operational Audit Trail</h5>
+          </div>
+          <a href="{% url 'accounts:audit_list' %}" class="btn btn-outline-secondary btn-sm py-0 px-2">All Logs</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for aud in recent_audits %}
+              <tr>
+                <td class="text-muted tabular-nums">{{ aud.timestamp|date:"M d H:i" }}</td>
+                <td class="text-white">{{ aud.user.username|default:"System" }}</td>
+                <td><span class="badge bg-secondary-subtle text-secondary font-mono">{{ aud.action }}</span></td>
+                <td>{{ aud.details|truncatechars:45 }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-3 text-muted">
+                  No operational audits recorded yet.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const deptCtx = document.getElementById('adminDeptChart');
+  if (deptCtx) {
+    const labels = {{ department_comparison.labels|safe }};
+    const avgs = {{ department_comparison.attendance_avgs|safe }};
+    new Chart(deptCtx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Department Average Attendance %',
+          data: avgs,
+          backgroundColor: 'rgba(59, 130, 246, 0.8)',
+          borderColor: '#3B82F6',
+          borderWidth: 1,
+          borderRadius: 4,
+        }, {
+          type: 'line',
+          label: '85% Minimum Requirement',
+          data: labels.map(() => 85.0),
+          borderColor: '#FF8982',
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            labels: { color: '#94A3B8' }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#94A3B8' },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: '#94A3B8',
+              callback: v => v + '%'
+            },
+            grid: { color: 'rgba(41, 48, 67, 0.6)' }
+          }
+        }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

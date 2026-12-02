@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Benefit Approvals & Exceptions{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:hod_dashboard' %}">Department Authority</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Benefit Approvals</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Department Benefit Approvals</h1>
+      <p class="text-muted mb-0">Review verified student claims, authorize On-Duty (OD) attendance credits, and evaluate late exceptions.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'benefits:category_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-sliders me-1"></i> Category Rules &amp; Deadlines
+      </a>
+    </div>
+  </div>
+
+  <!-- Tabbed Navigation / Stats -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+      <a href="?tab=pending" class="text-decoration-none">
+        <div class="as-kpi-card as-kpi-accent-primary h-100 p-3 d-flex align-items-center justify-content-between {% if tab == 'pending' %}border-primary{% endif %}">
+          <div>
+            <div class="small fw-semibold text-muted">Awaiting HOD Decision</div>
+            <div class="h3 font-headline fw-bold mb-0 text-white tabular-nums">{{ counts.awaiting_approval }}</div>
+          </div>
+          <div class="as-kpi-icon bg-primary-subtle text-primary">
+            <i class="bi bi-hourglass-split"></i>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <a href="?tab=exceptions" class="text-decoration-none">
+        <div class="as-kpi-card as-kpi-accent-warning h-100 p-3 d-flex align-items-center justify-content-between {% if tab == 'exceptions' %}border-warning{% endif %}">
+          <div>
+            <div class="small fw-semibold text-muted">Exceptions &amp; Appeals</div>
+            <div class="h3 font-headline fw-bold mb-0 text-warning tabular-nums">{{ counts.exceptions }}</div>
+          </div>
+          <div class="as-kpi-icon bg-warning-subtle text-warning">
+            <i class="bi bi-shield-exclamation"></i>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <a href="?tab=all" class="text-decoration-none">
+        <div class="as-kpi-card as-kpi-accent-cyan h-100 p-3 d-flex align-items-center justify-content-between {% if tab == 'all' %}border-info{% endif %}">
+          <div>
+            <div class="small fw-semibold text-muted">All Department Applications</div>
+            <div class="h3 font-headline fw-bold mb-0 text-info tabular-nums">{{ counts.total }}</div>
+          </div>
+          <div class="as-kpi-icon bg-info-subtle text-info">
+            <i class="bi bi-collection"></i>
+          </div>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <div class="card mb-4">
+    <div class="card-body p-3">
+      <form method="get" class="row g-2 align-items-center">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <div class="col-12 col-md-8">
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Search by Ticket ID, Student USN, or Name..." value="{{ query }}">
+          </div>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <select name="status" class="form-select">
+            <option value="">Status Filter</option>
+            {% for code, label in status_choices %}
+              <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-2 d-grid">
+          <button type="submit" class="btn btn-outline-primary">Filter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Approvals Table -->
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3">Ticket ID</th>
+            <th>Student</th>
+            <th>Category &amp; Event</th>
+            <th>Dates</th>
+            <th>Faculty Verification</th>
+            <th>Status</th>
+            <th class="text-end pe-3">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in page_obj %}
+          <tr>
+            <td class="ps-3">
+              <span class="fw-bold font-mono text-info">{{ ticket.ticket_number }}</span>
+              {% if ticket.priority == 'URGENT' %}
+                <span class="badge bg-danger ms-1">Urgent</span>
+              {% endif %}
+              {% if ticket.is_late_submission %}
+                <div class="badge bg-warning-subtle text-warning">Late</div>
+              {% endif %}
+            </td>
+            <td>
+              <div class="fw-semibold text-white">{{ ticket.student.full_name }}</div>
+              <div class="small font-mono text-muted">{{ ticket.student.usn }} &bull; Sem {{ ticket.student.semester }}-{{ ticket.student.section }}</div>
+            </td>
+            <td>
+              <div class="fw-semibold text-white">{{ ticket.title }}</div>
+              <div class="small text-muted">{{ ticket.category.name }}</div>
+            </td>
+            <td class="tabular-nums">
+              <div class="small fw-medium text-white">{{ ticket.start_date|date:"d M Y" }} to {{ ticket.end_date|date:"d M Y" }}</div>
+              <div class="small text-muted">{{ ticket.total_days }} day{{ ticket.total_days|pluralize }}</div>
+            </td>
+            <td>
+              {% if ticket.lecturer_recommendation == 'RECOMMENDED' %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check me-1"></i>Recommended</span>
+              {% elif ticket.lecturer_recommendation == 'NOT_RECOMMENDED' %}
+                <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x me-1"></i>Not Rec</span>
+              {% elif ticket.lecturer_recommendation == 'NEEDS_INFO' %}
+                <span class="badge bg-warning-subtle text-warning"><i class="bi bi-question me-1"></i>Needs Info</span>
+              {% else %}
+                <span class="text-muted small">Not verified</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {% if ticket.status == 'APPROVED' or ticket.status == 'ATTENDANCE_UPDATED' %}bg-success-subtle text-success{% elif ticket.status == 'REJECTED' %}bg-danger-subtle text-danger{% elif ticket.status == 'EXCEPTION_REVIEW' %}bg-warning-subtle text-warning{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                {{ ticket.get_status_display }}
+              </span>
+            </td>
+            <td class="text-end pe-3">
+              {% if ticket.status in 'SUBMITTED,AWAITING_HOD_APPROVAL,EXCEPTION_REVIEW,UNDER_REVIEW,APPEALED' %}
+                <a href="{% url 'benefits:hod_ticket_review' ticket.id %}" class="btn btn-sm btn-primary">
+                  Review &amp; Decide <i class="bi bi-chevron-right ms-1"></i>
+                </a>
+              {% else %}
+                <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="btn btn-sm btn-outline-secondary">
+                  Dossier
+                </a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-1 d-block mb-3 text-secondary"></i>
+              <h5 class="text-white">No Applications in this Queue</h5>
+              <p class="small mb-0">All pending approvals or exceptions have been processed.</p>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer py-3">
+      <nav aria-label="Page navigation">
+        <ul class="pagination pagination-sm justify-content-center mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&tab={{ tab }}{% if query %}&q={{ query }}{% endif %}">Previous</a></li>
+          {% endif %}
+          <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+          {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&tab={{ tab }}{% if query %}&q={{ query }}{% endif %}">Next</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

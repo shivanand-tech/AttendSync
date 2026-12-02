@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Session Attendance Records — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <!-- Back Button & Header -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 pb-3 border-bottom gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'attendance:lecturer_dashboard' %}">Attendance Workspace</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Session Log</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h1 class="h3 font-headline fw-bold text-white mb-0">Session Attendance Log</h1>
+        <span class="badge bg-primary font-mono fs-6">{{ session.subject.code }}</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <span class="as-meta-pill">{{ session.subject.name }}</span>
+        <span class="as-meta-pill">Conducted by {{ session.lecturer.name }}</span>
+        <span class="as-meta-pill tabular-nums">{{ session.date|date:"d M Y" }} (Period {{ session.period_number }})</span>
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      {% if request.user.role == 'LECTURER' and session.status == 'DRAFT' %}
+      <a href="{% url 'attendance:mark_attendance' session.id %}" class="btn btn-warning btn-sm">
+        <i class="bi bi-pencil-square me-1"></i> Edit Draft Attendance
+      </a>
+      {% endif %}
+      <a href="{% url 'attendance:lecturer_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- Session Metrics Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="as-kpi-card as-kpi-accent-primary text-center p-3">
+        <span class="text-muted small text-uppercase fw-semibold">Total Enrolled</span>
+        <div class="display-6 font-headline fw-bold text-white tabular-nums my-1">{{ total_count }}</div>
+        <span class="small text-muted">Sec {{ session.class_section.section }}</span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="as-kpi-card as-kpi-accent-success text-center p-3">
+        <span class="text-muted small text-uppercase fw-semibold text-success">Present</span>
+        <div class="display-6 font-headline fw-bold text-success tabular-nums my-1">{{ present_count }}</div>
+        <span class="small text-muted">Physically in class</span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="as-kpi-card as-kpi-accent-danger text-center p-3">
+        <span class="text-muted small text-uppercase fw-semibold text-danger">Absent</span>
+        <div class="display-6 font-headline fw-bold text-danger tabular-nums my-1">{{ absent_count }}</div>
+        <span class="small text-muted">Unexcused</span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="as-kpi-card as-kpi-accent-cyan text-center p-3">
+        <span class="text-muted small text-uppercase fw-semibold text-info">Approved OD</span>
+        <div class="display-6 font-headline fw-bold text-info tabular-nums my-1">{{ od_count }}</div>
+        <span class="small text-muted">Official Benefits</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detailed Student Attendance Table -->
+  <div class="card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+      <h5 class="fw-bold mb-0 text-white">Captured Student Attendance</h5>
+      <span class="badge {% if session.status == 'CONDUCTED' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+        {{ session.get_status_display }}
+      </span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>USN</th>
+            <th>Student Name</th>
+            <th>Physical Attendance</th>
+            <th>Benefit / Adjustment</th>
+            <th class="text-end">Audit / Correction</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+          <tr>
+            <td class="text-muted small tabular-nums">{{ forloop.counter }}</td>
+            <td class="font-mono fw-bold text-info">{{ r.student.usn }}</td>
+            <td>
+              <div class="fw-semibold text-white">{{ r.student.full_name }}</div>
+              <div class="text-muted small">Sem {{ r.student.semester }} - Sec {{ r.student.section }}</div>
+            </td>
+            <td>
+              {% if r.physical_status == 'PRESENT' %}
+                <span class="badge bg-success-subtle text-success px-2 py-1">
+                  <i class="bi bi-check-circle me-1"></i> Present
+                </span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger px-2 py-1">
+                  <i class="bi bi-x-circle me-1"></i> Absent
+                </span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.adjustment_status == 'APPROVED_OD' %}
+                <span class="badge bg-info-subtle text-info px-2 py-1">
+                  <i class="bi bi-award me-1"></i> Approved OD
+                </span>
+              {% elif r.adjustment_status == 'EXCUSED_MEDICAL' %}
+                <span class="badge bg-secondary-subtle text-secondary px-2 py-1">
+                  <i class="bi bi-bandaid me-1"></i> Excused Medical
+                </span>
+              {% else %}
+                <span class="text-muted small">None</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if request.user.role == 'LECTURER' and session.lecturer.user == request.user %}
+                <a href="{% url 'attendance:request_correction' r.id %}" class="btn btn-outline-secondary btn-sm">
+                  <i class="bi bi-pencil-square me-1"></i> Request Correction
+                </a>
+              {% elif request.user.is_administrator %}
+                <a href="{% url 'attendance:request_correction' r.id %}" class="btn btn-outline-secondary btn-sm">
+                  <i class="bi bi-pencil-square me-1"></i> Edit Record
+                </a>
+              {% else %}
+                <span class="text-muted small"><i class="bi bi-lock me-1"></i> Locked</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              No attendance records created for this session yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

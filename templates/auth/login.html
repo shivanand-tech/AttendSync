@@ -1,0 +1,194 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — AttendSync Campus Portal</title>
+  <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <main class="auth-split-wrapper container-fluid p-0">
+    <div class="row g-0 min-vh-100">
+
+      <!-- Left Section: Brand Identity & Futuristic Academic Telemetry Preview -->
+      <section class="col-lg-6 auth-brand-pane p-4 p-lg-5 d-flex flex-column justify-content-between gap-4">
+        <header class="d-flex align-items-center gap-3">
+          <div class="as-brand-mark" style="width: 42px; height: 42px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3L4 7.5V16.5L12 21L20 16.5V7.5L12 3Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"></path>
+              <path d="M8.5 12.2L10.8 14.5L15.8 9.5" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="font-headline fw-bold fs-5 text-white lh-sm">AttendSync</div>
+            <div class="text-muted small">Academic ERP Portal</div>
+          </div>
+        </header>
+
+        <div class="my-auto py-3" style="max-width: 520px;">
+          <h1 class="font-headline fw-bold display-6 text-white mb-2">
+            Welcome Back to AttendSync
+          </h1>
+          <p class="text-muted mb-4">
+            Your academic attendance and student benefits, managed in one unified, audit-verified portal.
+          </p>
+
+          <!-- Clean Futuristic Academic Telemetry Preview Card -->
+          <div class="auth-telemetry-preview p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="small fw-semibold text-uppercase" style="color: var(--as-secondary); letter-spacing: 0.05em;">
+                <i class="bi bi-cpu me-1"></i> Institutional Governance
+              </span>
+              <span class="chip chip-info as-mono">85% Policy Rule</span>
+            </div>
+            <div class="row g-3">
+              <div class="col-4">
+                <div class="p-3 rounded" style="background-color: var(--as-surface); border: 1px solid var(--as-outline-variant);">
+                  <div class="text-muted" style="font-size: 0.72rem;">Threshold</div>
+                  <div class="as-mono fw-bold fs-5 text-white">85.0%</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-3 rounded" style="background-color: var(--as-surface); border: 1px solid var(--as-outline-variant);">
+                  <div class="text-muted" style="font-size: 0.72rem;">Verification</div>
+                  <div class="as-mono fw-bold fs-5" style="color: var(--as-success);">SHA-256</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-3 rounded" style="background-color: var(--as-surface); border: 1px solid var(--as-outline-variant);">
+                  <div class="text-muted" style="font-size: 0.72rem;">Access</div>
+                  <div class="as-mono fw-bold fs-5" style="color: var(--as-primary-text);">RBAC</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top small text-muted">
+          <span>AttendSync &middot; Smart Attendance &amp; Student Benefit Management</span>
+          <span class="as-mono">&copy; 2026 AttendSync</span>
+        </footer>
+      </section>
+
+      <!-- Right Section: Elevated Login Card -->
+      <section class="col-lg-6 auth-form-pane p-4 p-lg-5 d-flex align-items-center justify-content-center">
+        <div class="auth-card-dark p-4 p-sm-5">
+          <div class="mb-4">
+            <h2 class="font-headline fw-bold h4 text-white mb-1">Sign in to your account</h2>
+            <p class="text-muted small mb-0">
+              Use your college username, USN, or Faculty ID to access your portal.
+            </p>
+          </div>
+
+          <!-- Alert / Message Container -->
+          {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'danger' }} alert-dismissible fade show py-2 small" role="alert">
+              <div class="d-flex align-items-center">
+                <i class="bi bi-shield-exclamation me-2 fs-6"></i>
+                <div>{{ message }}</div>
+              </div>
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+          {% endif %}
+
+          <form method="post" id="loginForm" novalidate>
+            {% csrf_token %}
+
+            <div class="mb-3">
+              <label for="id_username" class="form-label fw-semibold small text-white">
+                Username / USN / Faculty ID
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-person"></i>
+                </span>
+                {{ form.username }}
+              </div>
+              {% if form.username.errors %}
+                <div class="small mt-1" style="color: var(--as-error);">{{ form.username.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="mb-3">
+              <label for="id_password" class="form-label fw-semibold small text-white">
+                Password
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-lock"></i>
+                </span>
+                {{ form.password }}
+                <button class="btn btn-outline-secondary border-start-0" type="button" id="togglePassword" title="Show/Hide Password">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              {% if form.password.errors %}
+                <div class="small mt-1" style="color: var(--as-error);">{{ form.password.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4 pt-1">
+              <div class="form-check">
+                {{ form.remember_me }}
+                <label class="form-check-label small text-muted" for="id_remember_me">
+                  Remember this device
+                </label>
+              </div>
+              <a href="#recoveryModal" data-bs-toggle="modal" class="small text-decoration-none" style="color: var(--as-primary-text);">
+                Forgot password?
+              </a>
+            </div>
+
+            <button type="submit" id="loginSubmitBtn" class="btn btn-primary w-100 py-2 fw-semibold">
+              <i class="bi bi-box-arrow-in-right me-2"></i> Sign In to Portal
+            </button>
+          </form>
+
+          <div class="mt-4 pt-3 border-top d-flex align-items-center gap-2 text-muted small">
+            <i class="bi bi-patch-check-fill" style="color: var(--as-secondary);"></i>
+            <span>Role access is provisioned by your college administrator.</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Password Recovery Guidance Modal -->
+  <div class="modal fade" id="recoveryModal" tabindex="-1" aria-labelledby="recoveryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="recoveryModalLabel">
+            <i class="bi bi-key me-2" style="color: var(--as-primary-text);"></i> Account Password Recovery
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted">
+            In compliance with campus security regulations, password resets are governed by administrative identity verification.
+          </p>
+          <div class="p-3 rounded border" style="background-color: var(--as-surface);">
+            <h6 class="fw-semibold text-white mb-2">Instructions:</h6>
+            <ul class="mb-0 small text-muted ps-3">
+              <li><strong class="text-white">Students:</strong> Contact your Department Academic Coordinator or Head of Department (HOD) with your USN / College ID.</li>
+              <li><strong class="text-white">Faculty &amp; Staff:</strong> Contact the System Administrator or IT Helpdesk.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'js/main.js' %}"></script>
+</body>
+</html>

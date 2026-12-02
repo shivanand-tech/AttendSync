@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mark Attendance — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <!-- Session Header Details -->
+  <div class="card mb-4">
+    <div class="card-body p-4">
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'attendance:lecturer_dashboard' %}">Attendance Workspace</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Mark Attendance</span>
+      </nav>
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="badge bg-primary font-mono fs-6">{{ session.subject.code }}</span>
+            <h1 class="h4 font-headline fw-bold text-white mb-0">{{ session.subject.name }}</h1>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="as-meta-pill">Section {{ session.class_section.section }} (Sem {{ session.class_section.semester }})</span>
+            <span class="as-meta-pill tabular-nums">{{ session.date|date:"l, d M Y" }}</span>
+            <span class="as-meta-pill tabular-nums">Period {{ session.period_number }}</span>
+            <span class="as-meta-pill">{{ session.get_session_type_display }}</span>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="badge bg-secondary-subtle text-secondary px-3 py-2 font-mono tabular-nums">
+            Total Students: {{ total_count }}
+          </span>
+          <span class="badge {% if session.status == 'CONDUCTED' %}bg-success{% else %}bg-warning text-dark{% endif %} px-3 py-2">
+            Status: {{ session.get_status_display }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <form method="post" id="attendanceForm">
+    {% csrf_token %}
+
+    <!-- Action Toolbar -->
+    <div class="card mb-4">
+      <div class="card-body py-3">
+        <div class="row g-3 align-items-center justify-content-between">
+          <div class="col-12 col-md-5">
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input type="text" id="rosterSearch" class="form-control" placeholder="Search by student USN or name...">
+            </div>
+          </div>
+          <div class="col-12 col-md-7 d-flex flex-wrap justify-content-md-end gap-2">
+            <button type="button" class="btn btn-outline-success btn-sm" id="btnMarkAllPresent">
+              <i class="bi bi-check-all me-1"></i> Mark All Present
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="btnMarkAllAbsent">
+              <i class="bi bi-x-lg me-1"></i> Mark All Absent
+            </button>
+            <button type="submit" name="action" value="draft" class="btn btn-outline-secondary btn-sm">
+              <i class="bi bi-save me-1"></i> Save Draft
+            </button>
+            <button type="submit" name="action" value="submit" class="btn btn-primary btn-sm" onclick="return confirm('Submit final attendance for this session? This will lock the session for student calculation.');">
+              <i class="bi bi-cloud-arrow-up me-1"></i> Submit Attendance
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Student Attendance Roster Table -->
+    <div class="card mb-4">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="rosterTable">
+          <thead>
+            <tr>
+              <th style="width: 60px;">#</th>
+              <th>USN</th>
+              <th>Student Name</th>
+              <th>Semester &amp; Sec</th>
+              <th class="text-center" style="width: 280px;">Attendance Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for stu in students %}
+            <tr class="student-row" data-search="{{ stu.usn|lower }} {{ stu.full_name|lower }}">
+              <td class="text-muted small tabular-nums">{{ forloop.counter }}</td>
+              <td class="font-mono fw-bold text-info">{{ stu.usn }}</td>
+              <td>
+                <div class="fw-semibold text-white">{{ stu.full_name }}</div>
+                <div class="text-muted small">{{ stu.email }}</div>
+              </td>
+              <td>Sem {{ stu.semester }} - Sec {{ stu.section }}</td>
+              <td class="text-center">
+                <div class="btn-group w-100" role="group">
+                  <input type="radio" class="btn-check status-radio status-present"
+                         name="status_{{ stu.id }}" id="present_{{ stu.id }}" value="PRESENT"
+                         {% if existing_records %}
+                           {% for sid, r in existing_records.items %}
+                             {% if sid == stu.id and r.physical_status == 'PRESENT' %}checked{% endif %}
+                           {% endfor %}
+                         {% else %}checked{% endif %}>
+                  <label class="btn btn-outline-success btn-sm" for="present_{{ stu.id }}">
+                    <i class="bi bi-check-circle me-1"></i> Present
+                  </label>
+
+                  <input type="radio" class="btn-check status-radio status-absent"
+                         name="status_{{ stu.id }}" id="absent_{{ stu.id }}" value="ABSENT"
+                         {% if existing_records %}
+                           {% for sid, r in existing_records.items %}
+                             {% if sid == stu.id and r.physical_status == 'ABSENT' %}checked{% endif %}
+                           {% endfor %}
+                         {% endif %}>
+                  <label class="btn btn-outline-danger btn-sm" for="absent_{{ stu.id }}">
+                    <i class="bi bi-x-circle me-1"></i> Absent
+                  </label>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5" class="text-center py-4 text-muted">
+                No active students enrolled in Section {{ session.class_section.section }}.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('btnMarkAllPresent')?.addEventListener('click', function() {
+      document.querySelectorAll('.status-present').forEach(function(radio) {
+        radio.checked = true;
+      });
+    });
+
+    document.getElementById('btnMarkAllAbsent')?.addEventListener('click', function() {
+      document.querySelectorAll('.status-absent').forEach(function(radio) {
+        radio.checked = true;
+      });
+    });
+
+    const searchInput = document.getElementById('rosterSearch');
+    const rows = document.querySelectorAll('.student-row');
+
+    searchInput?.addEventListener('input', function() {
+      const q = this.value.toLowerCase().trim();
+      rows.forEach(function(row) {
+        const text = row.getAttribute('data-search') || '';
+        row.style.display = text.includes(q) ? '' : 'none';
+      });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}Faculty Course Assignments{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:dashboard_router' %}">Academic Control</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Faculty Assignments</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Faculty Course Assignments</h1>
+      <p class="text-muted mb-0">Authorized lecturer-to-subject teaching allocations per class section.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'academic:bulk_import' %}?type=ASSIGNMENTS" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-file-earmark-arrow-up me-1"></i> Bulk Excel Import
+      </a>
+      <a href="{% url 'academic:assignment_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-circle-fill me-1"></i> New Course Assignment
+      </a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header py-3">
+      <div class="fw-semibold text-white tabular-nums">Active Teaching Assignments ({{ assignments.count }})</div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Course / Subject</th>
+            <th>Assigned Faculty</th>
+            <th>Class Section</th>
+            <th>Department</th>
+            <th>Academic Year</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for asgn in assignments %}
+          <tr>
+            <td>
+              <div class="font-mono fw-bold text-info">{{ asgn.subject.code }}</div>
+              <div class="small text-muted">{{ asgn.subject.name }}</div>
+            </td>
+            <td>
+              <div class="fw-bold text-white">{{ asgn.lecturer.full_name }}</div>
+              <div class="small font-mono text-muted">{{ asgn.lecturer.faculty_id }}</div>
+            </td>
+            <td>
+              <span class="badge bg-secondary-subtle text-secondary">{{ asgn.class_section.display_name }}</span>
+            </td>
+            <td class="font-mono">{{ asgn.class_section.department.code }}</td>
+            <td class="tabular-nums">{{ asgn.academic_year }}</td>
+            <td>
+              {% if asgn.is_active %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Authorized</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger">Revoked</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <form method="post" action="{% url 'academic:assignment_toggle_active' asgn.pk %}" class="d-inline" onsubmit="return confirm('Change assignment status?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-{% if asgn.is_active %}danger{% else %}success{% endif %} btn-sm">
+                  <i class="bi bi-power"></i>
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-journal-x fs-1 d-block mb-2 text-secondary opacity-50"></i>
+              No faculty assignments recorded yet. Click 'New Course Assignment' to assign teachers.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

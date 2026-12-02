@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}Faculty: {{ lecturer.full_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% if is_self_view %}{% url 'core:lecturer_dashboard' %}{% else %}{% url 'academic:lecturer_list' %}{% endif %}">
+          {% if is_self_view %}Lecturer Portal{% else %}Academic Directory{% endif %}
+        </a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">{% if is_self_view %}My Assigned Classes{% else %}Faculty Profile{% endif %}</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-2">{{ lecturer.full_name }}</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="as-meta-pill as-meta-pill-mono">
+          ID: {{ lecturer.faculty_id }}
+        </span>
+        <span class="as-meta-pill">
+          <i class="bi bi-building text-primary"></i> {{ lecturer.department.name }}
+        </span>
+        <span class="as-meta-pill">
+          <i class="bi bi-person-badge text-info"></i> {{ lecturer.designation }}
+        </span>
+      </div>
+    </div>
+    {% if not is_self_view %}
+    <div class="d-flex gap-2">
+      <a href="{% url 'academic:lecturer_edit' lecturer.pk %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-pencil me-1"></i> Edit Profile
+      </a>
+      <a href="{% url 'academic:lecturer_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Directory
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Assigned Teaching Courses Table -->
+  <div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
+      <div>
+        <h5 class="card-title fw-bold mb-0 text-white">Official Teaching Assignments</h5>
+        <small class="text-muted">Courses and class sections authorized for this faculty member</small>
+      </div>
+      {% if not is_self_view %}
+      <a href="{% url 'academic:assignment_create' %}?lecturer={{ lecturer.pk }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-plus-circle me-1"></i> Add Subject Assignment
+      </a>
+      {% endif %}
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Course Code</th>
+            <th>Subject Name</th>
+            <th>Assigned Class Section</th>
+            <th>Academic Year</th>
+            <th>Credits</th>
+            <th>Status</th>
+            {% if is_self_view %}<th class="text-end">Action</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for asgn in assignments %}
+          <tr>
+            <td><span class="font-mono fw-bold text-info">{{ asgn.subject.code }}</span></td>
+            <td class="text-white">{{ asgn.subject.name }}</td>
+            <td><span class="badge bg-secondary-subtle text-secondary">{{ asgn.class_section.display_name }}</span></td>
+            <td class="tabular-nums">{{ asgn.academic_year }}</td>
+            <td class="tabular-nums">{{ asgn.subject.credits }} Credits</td>
+            <td>
+              {% if asgn.is_active %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger">Inactive</span>
+              {% endif %}
+            </td>
+            {% if is_self_view %}
+            <td class="text-end">
+              <a href="{% url 'attendance:session_create' %}?subject={{ asgn.subject.id }}&section={{ asgn.class_section.id }}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-plus-circle me-1"></i> Start Session
+              </a>
+            </td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="{% if is_self_view %}7{% else %}6{% endif %}" class="text-center py-4 text-muted">
+              <i class="bi bi-journal-x fs-2 d-block mb-1 text-secondary opacity-50"></i>
+              No subjects currently assigned to this faculty member.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

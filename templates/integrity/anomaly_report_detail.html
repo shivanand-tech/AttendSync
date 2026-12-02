@@ -1,0 +1,283 @@
+{% extends 'base.html' %}
+{% block title %}Anomaly Analysis — {{ report.report_id }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Breadcrumb & Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="text-decoration-none text-muted small">
+        <i class="bi bi-arrow-left me-1"></i> Back to Ticket {{ ticket.ticket_number }}
+      </a>
+      <div class="d-flex align-items-center gap-2 mt-1">
+        <h3 class="fw-bold mb-0 font-monospace text-primary">{{ report.report_id }}</h3>
+        <span class="badge {% if report.status == 'NO_ISSUES_DETECTED' %}bg-success{% elif report.status == 'NEEDS_REVIEW' %}bg-warning text-dark{% elif report.status == 'HIGH_PRIORITY_REVIEW' %}bg-danger{% elif report.status == 'VERIFIED_BY_HUMAN' %}bg-success-subtle text-success border border-success-subtle{% elif report.status == 'VERIFICATION_FAILED' %}bg-dark text-white{% else %}bg-secondary{% endif %}">
+          {{ report.get_status_display }}
+        </span>
+        {% if report.human_outcome != 'PENDING' %}
+          <span class="badge bg-light text-dark border">
+            Decision: {{ report.get_human_outcome_display }}
+          </span>
+        {% endif %}
+      </div>
+      <p class="text-muted small mb-0">
+        Analyzed Document: <strong>{{ report.document_name }}</strong> ({{ report.document_source }}) &bull; Student: {{ ticket.student.user.full_name }} ({{ ticket.student.usn }}) &bull; Analyzed {{ report.created_at|date:"d M Y, H:i" }}
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="btn btn-outline-secondary">
+        <i class="bi bi-file-earmark-text me-1"></i> Ticket Dossier
+      </a>
+    </div>
+  </div>
+
+  <!-- Mandatory Regulatory Callout Banner (Requirement 2 & 5) -->
+  <div class="alert alert-info d-flex align-items-center justify-content-between py-2 px-3 mb-4 shadow-sm">
+    <div class="d-flex align-items-center gap-2 small">
+      <i class="bi bi-shield-exclamation fs-5 text-primary"></i>
+      <div>
+        <strong>Verification Integrity Standard:</strong> Automated indicators are diagnostic fraud signals and consistency checks for human review, not definitive proof of misconduct. Final determinations require authorized human evaluation under college honor code.
+      </div>
+    </div>
+    <div class="d-none d-md-block text-end small font-monospace text-muted">
+      SHA-256: {{ report.file_hash|slice:":12" }}...
+    </div>
+  </div>
+
+  <!-- Signal Metrics Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card shadow-sm border-0 border-start border-4 border-danger h-100">
+        <div class="card-body py-3">
+          <div class="text-muted small fw-semibold">Critical Signals</div>
+          <div class="h3 fw-bold text-danger mb-0">{{ report.critical_count }}</div>
+          <div class="small text-muted">USN / Identical Cross-Student</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
+        <div class="card-body py-3">
+          <div class="text-muted small fw-semibold">High Priority</div>
+          <div class="h3 fw-bold text-warning mb-0">{{ report.high_count }}</div>
+          <div class="small text-muted">Graphic Editing / Dates / Text Sim</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card shadow-sm border-0 border-start border-4 border-info h-100">
+        <div class="card-body py-3">
+          <div class="text-muted small fw-semibold">Medium Priority</div>
+          <div class="h3 fw-bold text-info mb-0">{{ report.medium_count }}</div>
+          <div class="small text-muted">Font Variety / Timestamp Shift</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card shadow-sm border-0 border-start border-4 border-secondary h-100">
+        <div class="card-body py-3">
+          <div class="text-muted small fw-semibold">Low Priority</div>
+          <div class="h3 fw-bold text-secondary mb-0">{{ report.low_count }}</div>
+          <div class="small text-muted">Same-Student Reuse / Composite</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Detected Signals & Consistency Findings -->
+    <div class="col-12 col-lg-7">
+      <!-- Detected Signals Card -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h5 class="card-title fw-bold mb-0">
+            <i class="bi bi-exclamation-triangle text-primary me-2"></i>Detected Signals &amp; Discrepancy Findings
+          </h5>
+          <span class="badge bg-light text-dark border">{{ report.detected_signals|length }} Signal{{ report.detected_signals|length|pluralize }}</span>
+        </div>
+        <div class="card-body p-0">
+          {% if report.detected_signals %}
+            <div class="list-group list-group-flush">
+              {% for signal in report.detected_signals %}
+                <div class="list-group-item p-3">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold small {% if signal.severity == 'CRITICAL' %}text-danger{% elif signal.severity == 'HIGH' %}text-warning-emphasis{% elif signal.severity == 'MEDIUM' %}text-info-emphasis{% else %}text-secondary{% endif %}">
+                      <i class="bi {% if signal.severity == 'CRITICAL' %}bi-shield-x{% elif signal.severity == 'HIGH' %}bi-exclamation-diamond{% elif signal.severity == 'MEDIUM' %}bi-info-circle{% else %}bi-check-circle{% endif %} me-1"></i>
+                      {{ signal.title }}
+                    </span>
+                    <span class="badge {% if signal.severity == 'CRITICAL' %}bg-danger{% elif signal.severity == 'HIGH' %}bg-warning text-dark{% elif signal.severity == 'MEDIUM' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+                      {{ signal.severity }}
+                    </span>
+                  </div>
+                  <p class="small text-dark mb-1">{{ signal.description }}</p>
+                  {% if signal.detail %}
+                    <div class="font-monospace small text-muted bg-light p-2 rounded border">
+                      {{ signal.detail }}
+                    </div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="text-center py-5 text-muted">
+              <i class="bi bi-patch-check-fill text-success fs-1 d-block mb-2"></i>
+              <strong>Clean Scan: No Anomaly Signals Detected</strong>
+              <div class="small">The document metadata, fonts, timestamps, and claim dates show full consistency.</div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- PDF Metadata Details Card -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-file-earmark-code text-primary me-2"></i>Extracted PDF Properties &amp; Metadata
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered small mb-0">
+            <tbody>
+              <tr>
+                <th class="bg-light" style="width: 35%;">Creator Software</th>
+                <td class="font-monospace">{{ report.pdf_metadata.creator|default:"(None / Stripped)" }}</td>
+              </tr>
+              <tr>
+                <th class="bg-light">PDF Producer</th>
+                <td class="font-monospace">{{ report.pdf_metadata.producer|default:"(None / Stripped)" }}</td>
+              </tr>
+              <tr>
+                <th class="bg-light">Creation Timestamp</th>
+                <td>{{ report.pdf_metadata.creation_date|default:"(Not specified)" }}</td>
+              </tr>
+              <tr>
+                <th class="bg-light">Modification Timestamp</th>
+                <td>{{ report.pdf_metadata.modification_date|default:"(Not specified)" }}</td>
+              </tr>
+              <tr>
+                <th class="bg-light">Page Count / File Size</th>
+                <td>{{ report.pdf_metadata.page_count }} page(s) &bull; {{ report.file_size|filesizeformat }}</td>
+              </tr>
+              <tr>
+                <th class="bg-light">Embedded Images</th>
+                <td>{{ report.pdf_metadata.image_count }} image(s) detected</td>
+              </tr>
+              <tr>
+                <th class="bg-light">Distinct Font Families</th>
+                <td>
+                  <span class="badge bg-secondary-subtle text-secondary me-1">{{ report.pdf_metadata.font_count }} fonts</span>
+                  {% if report.pdf_metadata.fonts %}
+                    <small class="text-muted font-monospace">{{ report.pdf_metadata.fonts|slice:":5"|join:", " }}{% if report.pdf_metadata.fonts|length > 5 %}...{% endif %}</small>
+                  {% else %}
+                    <small class="text-muted">None (raster scan)</small>
+                  {% endif %}
+                </td>
+              </tr>
+              <tr>
+                <th class="bg-light">SHA-256 Digest</th>
+                <td class="font-monospace text-break small">{{ report.file_hash }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Human Review Action Desk -->
+    <div class="col-12 col-lg-5">
+      {% if can_review %}
+        <div class="card shadow-sm border-0 border-top border-4 border-primary mb-4">
+          <div class="card-header bg-white py-3">
+            <h5 class="card-title fw-bold mb-0">
+              <i class="bi bi-person-check text-primary me-2"></i>Authorized Human Review Desk
+            </h5>
+          </div>
+          <div class="card-body">
+            <form method="post" action="{% url 'integrity:submit_human_review' report.report_id %}">
+              {% csrf_token %}
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Review Outcome Decision <span class="text-danger">*</span></label>
+                {{ review_form.human_outcome }}
+                <div class="form-text small">Evaluate findings and select official institutional adjudication.</div>
+              </div>
+
+              <div class="mb-3 form-check">
+                {{ review_form.escalate_to_hod }}
+                <label class="form-check-label fw-semibold" for="{{ review_form.escalate_to_hod.id_for_label }}">
+                  {{ review_form.escalate_to_hod.label }}
+                </label>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Review Remarks &amp; Audit Rationale <span class="text-danger">*</span></label>
+                {{ review_form.review_notes }}
+                <div class="form-text small">
+                  Mandatory explanation for institutional audit. State reason for clearing, cautioning, or rejecting.
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary w-100">
+                <i class="bi bi-shield-check me-1"></i> Record Human Review Decision
+              </button>
+            </form>
+          </div>
+        </div>
+      {% else %}
+        <!-- Read-only status summary for student -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white py-3 fw-bold">
+            <i class="bi bi-info-circle text-primary me-2"></i>Verification Review Status
+          </div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small">Status:</span>
+              <span class="badge {% if report.status == 'NO_ISSUES_DETECTED' %}bg-success{% elif report.status == 'NEEDS_REVIEW' %}bg-warning text-dark{% elif report.status == 'HIGH_PRIORITY_REVIEW' %}bg-danger{% elif report.status == 'VERIFIED_BY_HUMAN' %}bg-success{% else %}bg-secondary{% endif %}">
+                {{ report.get_status_display }}
+              </span>
+            </div>
+            {% if report.reviewed_at %}
+              <div class="small text-muted mb-2">
+                Evaluated by authorized reviewer on {{ report.reviewed_at|date:"d M Y, H:i" }}
+              </div>
+              {% if report.review_notes %}
+                <div class="alert alert-light border small text-muted">
+                  "{{ report.review_notes }}"
+                </div>
+              {% endif %}
+            {% else %}
+              <div class="small text-muted">
+                Pending evaluation by authorized departmental reviewer.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Associated Claim Context -->
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-card-checklist text-secondary me-2"></i>Linked Application Summary
+        </div>
+        <div class="card-body small">
+          <dl class="row mb-0">
+            <dt class="col-sm-5 text-muted">Ticket Number</dt>
+            <dd class="col-sm-7 font-monospace fw-bold text-primary">{{ ticket.ticket_number }}</dd>
+
+            <dt class="col-sm-5 text-muted">Applicant</dt>
+            <dd class="col-sm-7 fw-semibold">{{ ticket.student.user.full_name }} ({{ ticket.student.usn }})</dd>
+
+            <dt class="col-sm-5 text-muted">Category</dt>
+            <dd class="col-sm-7">{{ ticket.category.name }}</dd>
+
+            <dt class="col-sm-5 text-muted">Claim Window</dt>
+            <dd class="col-sm-7">{{ ticket.start_date|date:"d M Y" }} to {{ ticket.end_date|date:"d M Y" }}</dd>
+
+            <dt class="col-sm-5 text-muted">Ticket Status</dt>
+            <dd class="col-sm-7"><span class="badge bg-secondary-subtle text-secondary">{{ ticket.get_status_display }}</span></dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

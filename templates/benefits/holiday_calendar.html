@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Academic Holiday Calendar — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:dashboard_router' %}">AttendSync</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Academic Holidays</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1"><i class="bi bi-calendar3 text-primary me-2"></i>Academic Holiday Calendar</h1>
+      <p class="text-muted mb-0">Official institutional holidays recognized by the Centralized Deadline Engine.</p>
+    </div>
+    {% if is_admin %}
+    <a href="{% url 'benefits:holiday_create' %}" class="btn btn-primary btn-sm">
+      <i class="bi bi-plus-circle me-1"></i> Register Academic Holiday
+    </a>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Holiday Name</th>
+            <th>Department Scope</th>
+            <th>Description</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in holidays %}
+          <tr>
+            <td class="fw-bold text-white tabular-nums">{{ h.holiday_date|date:"D, d M Y" }}</td>
+            <td class="text-white">{{ h.name }}</td>
+            <td>
+              {% if h.department %}
+                <span class="badge bg-secondary-subtle text-secondary font-mono">{{ h.department.code }}</span>
+              {% else %}
+                <span class="badge bg-primary-subtle text-primary">College-Wide</span>
+              {% endif %}
+            </td>
+            <td class="text-muted small">{{ h.description|default:"—" }}</td>
+            <td>
+              {% if h.is_active %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
+              {% else %}
+                <span class="badge bg-secondary">Inactive</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-5 text-muted">
+              <i class="bi bi-calendar-x fs-2 d-block mb-2 text-secondary"></i>
+              No institutional holidays registered yet. Deadlines skip standard Saturdays and Sundays.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

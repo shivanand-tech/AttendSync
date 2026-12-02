@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% block title %}Faculty Benefit Verifications{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:lecturer_dashboard' %}">Lecturer Portal</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Benefit Verifications</span>
+      </nav>
+      <h1 class="h3 font-headline fw-bold text-white mb-1">Faculty Benefit Verifications</h1>
+      <p class="text-muted mb-0">Verify student participation in events, hackathons, and medical absences for your assigned classes.</p>
+    </div>
+    <a href="{% url 'benefits:reviewer_tasks' %}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-kanban me-1"></i> Reviewer Tasks Hub
+    </a>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <div class="card mb-4">
+    <div class="card-body p-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-12 col-md-6">
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Search by Ticket ID, Student USN, or Name..." value="{{ query }}">
+          </div>
+        </div>
+
+        <div class="col-6 col-md-4">
+          <select name="status" class="form-select">
+            <option value="">All Statuses</option>
+            {% for code, label in status_choices %}
+              <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-2 d-grid">
+          <button type="submit" class="btn btn-outline-primary">Filter Queue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tickets Table -->
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3">Ticket ID</th>
+            <th>Student</th>
+            <th>Category &amp; Title</th>
+            <th>Claimed Dates</th>
+            <th>Status</th>
+            <th class="text-end pe-3">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in page_obj %}
+          <tr>
+            <td class="ps-3">
+              <span class="fw-bold font-mono text-info">{{ ticket.ticket_number }}</span>
+              {% if ticket.priority == 'URGENT' %}
+                <span class="badge bg-danger ms-1">Urgent</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="fw-semibold text-white">{{ ticket.student.full_name }}</div>
+              <div class="small font-mono text-muted">{{ ticket.student.usn }} &bull; Sem {{ ticket.student.semester }}-{{ ticket.student.section }}</div>
+            </td>
+            <td>
+              <div class="fw-semibold text-white">{{ ticket.title }}</div>
+              <div class="small text-muted">{{ ticket.category.name }}</div>
+            </td>
+            <td class="tabular-nums">
+              <div class="small fw-medium text-white">{{ ticket.start_date|date:"d M Y" }} to {{ ticket.end_date|date:"d M Y" }}</div>
+              <div class="small text-muted">{{ ticket.total_days }} day{{ ticket.total_days|pluralize }}</div>
+            </td>
+            <td>
+              {% if ticket.status == 'LECTURER_VERIFICATION' %}
+                <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Verification Needed</span>
+              {% elif ticket.status == 'APPROVED' or ticket.status == 'ATTENDANCE_UPDATED' %}
+                <span class="badge bg-success-subtle text-success">{{ ticket.get_status_display }}</span>
+              {% elif ticket.status == 'REJECTED' %}
+                <span class="badge bg-danger-subtle text-danger">{{ ticket.get_status_display }}</span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary">{{ ticket.get_status_display }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3">
+              {% if ticket.status == 'LECTURER_VERIFICATION' or ticket.status == 'UNDER_REVIEW' %}
+                <a href="{% url 'benefits:lecturer_ticket_review' ticket.id %}" class="btn btn-sm btn-primary">
+                  Verify &bull; Review <i class="bi bi-chevron-right ms-1"></i>
+                </a>
+              {% else %}
+                <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="btn btn-sm btn-outline-secondary">
+                  View Dossier
+                </a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-5 text-muted">
+              <i class="bi bi-check-circle fs-1 d-block mb-3 text-success"></i>
+              <h5 class="text-white">Verification Queue Clear</h5>
+              <p class="small mb-0">No benefit applications are currently pending your verification.</p>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer py-3">
+      <nav aria-label="Page navigation">
+        <ul class="pagination pagination-sm justify-content-center mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}">Previous</a></li>
+          {% endif %}
+          <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+          {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}">Next</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

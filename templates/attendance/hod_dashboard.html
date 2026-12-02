@@ -1,0 +1,358 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}HOD Attendance & Shortage Portal — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <!-- Stitch Header Bar -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 pb-3 border-bottom gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:hod_dashboard' %}">Department Authority</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Attendance Shortage &amp; Audit Desk</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h1 class="h3 font-headline fw-bold text-white mb-0">Attendance Shortage &amp; Audit Desk</h1>
+        <span class="as-meta-pill as-meta-pill-mono">
+          {{ department.code|default:"ALL DEPTS" }}
+        </span>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="as-meta-pill">{{ department.name|default:"Campus-Wide Overview" }}</span>
+        <span class="as-meta-pill">Mandatory Requirement: <strong class="text-white ms-1">{{ min_pct }}%</strong></span>
+        <span class="as-meta-pill">Policy: <strong class="text-white ms-1">{{ policy.get_od_calculation_rule_display }}</strong></span>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'attendance:attendance_policy' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-sliders2 me-1"></i> Policy Settings
+      </a>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="bi bi-file-earmark-arrow-down me-1"></i> Export Reports
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><h6 class="dropdown-header">Shortage Reports (&lt;85%)</h6></li>
+          <li>
+            <a class="dropdown-item" href="{% url 'attendance:export_report' %}?type=SHORTAGE&format=CSV">
+              <i class="bi bi-filetype-csv text-success me-2"></i> Shortage List (CSV)
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item" href="{% url 'attendance:export_report' %}?type=SHORTAGE&format=EXCEL">
+              <i class="bi bi-file-earmark-excel text-success me-2"></i> Shortage List (Excel)
+            </a>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li><h6 class="dropdown-header">Full Attendance Matrix</h6></li>
+          <li>
+            <a class="dropdown-item" href="{% url 'attendance:export_report' %}?type=SECTION_SUMMARY&format=CSV">
+              <i class="bi bi-filetype-csv text-primary me-2"></i> Section Summary (CSV)
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item" href="{% url 'attendance:export_report' %}?type=SECTION_SUMMARY&format=EXCEL">
+              <i class="bi bi-file-earmark-excel text-primary me-2"></i> Section Summary (Excel)
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Metric Summary Cards -->
+  <div class="row g-3 mb-4">
+    <!-- Department Average -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card {% if dept_avg_pct >= 85 %}as-kpi-accent-success{% elif dept_avg_pct >= 75 %}as-kpi-accent-warning{% else %}as-kpi-accent-danger{% endif %} h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Dept Average Attendance</span>
+          <div class="as-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-bar-chart-fill"></i></div>
+        </div>
+        <div class="display-6 font-headline fw-bold tabular-nums {% if dept_avg_pct >= 85 %}text-success{% elif dept_avg_pct >= 75 %}text-warning{% else %}text-danger{% endif %} mb-2">
+          {{ dept_avg_pct }}%
+        </div>
+        <div class="small text-muted tabular-nums">
+          Monitored: <strong class="text-white">{{ total_students_monitored }}</strong> students
+        </div>
+      </div>
+    </div>
+
+    <!-- Shortage Count -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-danger h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Critical Shortage (&lt;85%)</span>
+          <div class="as-kpi-icon bg-danger-subtle text-danger"><i class="bi bi-exclamation-octagon-fill"></i></div>
+        </div>
+        <div class="display-6 font-headline fw-bold text-danger tabular-nums mb-2">
+          {{ shortage_count }}
+        </div>
+        <div class="small text-muted">
+          Students facing eligibility detention
+        </div>
+      </div>
+    </div>
+
+    <!-- Pending Corrections -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-warning h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Correction Requests</span>
+          <div class="as-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-inbox-fill"></i></div>
+        </div>
+        <div class="display-6 font-headline fw-bold text-warning tabular-nums mb-2">
+          {{ pending_corrections.count }}
+        </div>
+        <div class="small text-muted">
+          Faculty requests requiring review
+        </div>
+      </div>
+    </div>
+
+    <!-- Dept Active Subjects -->
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="as-kpi-card as-kpi-accent-cyan h-100 p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-muted small fw-semibold text-uppercase">Conducted Courses</span>
+          <div class="as-kpi-icon bg-info-subtle text-info"><i class="bi bi-journal-check"></i></div>
+        </div>
+        <div class="display-6 font-headline fw-bold text-white tabular-nums mb-2">
+          {{ subjects.count }}
+        </div>
+        <div class="small text-muted">
+          Active department courses
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Correction Approval Queue -->
+  {% if pending_corrections %}
+  <div class="card mb-4 border-start border-warning border-4">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-clock-history text-warning fs-5"></i>
+        <h5 class="fw-bold mb-0 text-white">Pending Attendance Correction Requests (HOD Review)</h5>
+      </div>
+      <span class="badge bg-warning text-dark tabular-nums">{{ pending_corrections.count }} pending</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Date Requested</th>
+            <th>Faculty</th>
+            <th>Course &amp; Session</th>
+            <th>Student</th>
+            <th>Proposed Status</th>
+            <th>Reason</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cr in pending_corrections %}
+          <tr>
+            <td class="small tabular-nums">{{ cr.created_at|date:"d M, H:i" }}</td>
+            <td class="fw-semibold text-white">{{ cr.requested_by.display_name }}</td>
+            <td>
+              <strong class="font-mono text-info">{{ cr.session.subject.code }}</strong>
+              <div class="small text-muted tabular-nums">{{ cr.session.date|date:"d M Y" }} (P{{ cr.session.period_number }})</div>
+            </td>
+            <td>
+              <span class="font-mono fw-bold text-info">{{ cr.student.usn }}</span>
+              <div class="small text-muted">{{ cr.student.full_name }}</div>
+            </td>
+            <td>
+              <span class="badge bg-secondary-subtle text-secondary">{{ cr.previous_status }}</span>
+              &rarr;
+              <span class="badge bg-primary-subtle text-primary">{{ cr.requested_status }}</span>
+            </td>
+            <td class="small text-muted" style="max-width: 200px;">
+              {{ cr.reason }}
+            </td>
+            <td class="text-end">
+              <form method="post" action="{% url 'attendance:hod_review_correction' cr.id %}" class="d-inline-flex gap-1">
+                {% csrf_token %}
+                <input type="hidden" name="comments" value="Approved via HOD portal quick action">
+                <button type="submit" name="decision" value="APPROVE" class="btn btn-sm btn-success" title="Approve Correction">
+                  <i class="bi bi-check-lg"></i> Approve
+                </button>
+                <button type="submit" name="decision" value="REJECT" class="btn btn-sm btn-outline-danger" title="Reject Correction">
+                  <i class="bi bi-x-lg"></i> Reject
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Critical Shortage Alert Table (< 85%) -->
+  <div class="card mb-4">
+    <div class="card-header py-3">
+      <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-shield-exclamation text-danger fs-5"></i>
+          <h5 class="fw-bold mb-0 text-white">Attendance Shortage Roster (&lt; 85% College Requirement)</h5>
+        </div>
+        <!-- Search & Multi-Parameter Filters -->
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+          <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Search Name or USN..." style="width: 170px;">
+          {% if request.user.is_administrator %}
+          <select name="department" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+            <option value="">All Departments</option>
+            {% for d in all_departments %}
+              <option value="{{ d.id }}" {% if selected_dept == d.id|stringformat:"s" %}selected{% endif %}>{{ d.code }}</option>
+            {% endfor %}
+          </select>
+          {% endif %}
+          <select name="semester" id="semSelect" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+            <option value="">All Semesters</option>
+            {% for s in "12345678" %}
+              <option value="{{ s }}" {% if selected_sem == s %}selected{% endif %}>Semester {{ s }}</option>
+            {% endfor %}
+          </select>
+          <select name="section" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+            <option value="">All Sections</option>
+            {% for sec in sections %}
+              <option value="{{ sec.id }}" {% if selected_section == sec.id|stringformat:"s" %}selected{% endif %}>Sem {{ sec.semester }} - Sec {{ sec.section }}</option>
+            {% endfor %}
+          </select>
+          <select name="subject" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+            <option value="">All Subjects (Overall)</option>
+            {% for sub in subjects %}
+              <option value="{{ sub.id }}" {% if selected_subject == sub.id|stringformat:"s" %}selected{% endif %}>{{ sub.code }} - {{ sub.name }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-search"></i>
+          </button>
+          {% if selected_sem or selected_section or selected_subject or selected_dept or search_query %}
+            <a href="{% url 'attendance:hod_dashboard' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>USN</th>
+            <th>Student Name</th>
+            <th>Department</th>
+            <th>Semester</th>
+            <th>Section</th>
+            <th class="text-center">Conducted</th>
+            <th class="text-center">Attended</th>
+            <th class="text-center">Absent</th>
+            <th>Attendance %</th>
+            <th>Shortage Status</th>
+            <th>Shortage Deficit</th>
+            <th>Action Plan (Classes Needed)</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for stu in shortage_students %}
+          <tr>
+            <td class="fw-bold text-danger font-mono">{{ stu.student.usn }}</td>
+            <td>
+              <div class="fw-semibold text-white">{{ stu.student.full_name }}</div>
+              {% if stu.student.email %}
+                <div class="text-muted small">{{ stu.student.email }}</div>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge bg-secondary-subtle text-secondary font-mono">{{ stu.student.department.code|default:"N/A" }}</span>
+            </td>
+            <td>Sem {{ stu.student.class_section.semester|default:stu.student.semester|default:"-" }}</td>
+            <td>Sec {{ stu.student.class_section.section|default:stu.student.section|default:"-" }}</td>
+            <td class="text-center tabular-nums">{{ stu.total_conducted }}</td>
+            <td class="text-center text-success fw-semibold tabular-nums">{{ stu.physical_present }}</td>
+            <td class="text-center text-danger fw-semibold tabular-nums">{{ stu.physical_absent }}</td>
+            <td>
+              <span class="fw-bold tabular-nums {% if stu.effective_percentage >= 75 %}text-warning{% else %}text-danger{% endif %}">
+                {{ stu.effective_percentage }}%
+              </span>
+            </td>
+            <td>
+              <span class="badge {% if stu.status_band == 'Warning' %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}">
+                {{ stu.status_band }}
+              </span>
+            </td>
+            <td>
+              <span class="text-danger fw-semibold tabular-nums">-{{ stu.shortage_deficit }}%</span>
+            </td>
+            <td class="small">
+              <span class="fw-semibold text-danger">{{ stu.classes_needed_text }}</span>
+            </td>
+            <td class="text-end">
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'academic:student_edit' stu.student.id %}" class="btn btn-outline-secondary" title="View / Edit Student Profile">
+                  <i class="bi bi-person-lines-fill"></i>
+                </a>
+                <a href="{% url 'reports:export' %}?report_type=STUDENT_ATTENDANCE&student_id={{ stu.student.id }}&format=PDF" class="btn btn-outline-danger" title="Download Attendance Sheet PDF">
+                  <i class="bi bi-file-earmark-pdf"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="13" class="text-center py-4 text-muted">
+              <i class="bi bi-patch-check fs-2 text-success d-block mb-2"></i>
+              No students are currently below the 85% requirement in this selection.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Department Active Courses Summary -->
+  <div class="card">
+    <div class="card-header py-3">
+      <h5 class="fw-bold mb-0 text-white">Department Courses &amp; Session Velocity</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Course Code</th>
+            <th>Course Title</th>
+            <th>Semester</th>
+            <th>Credits</th>
+            <th class="text-center">Conducted Sessions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sub in subjects %}
+          <tr>
+            <td class="font-mono fw-bold text-info">{{ sub.code }}</td>
+            <td class="text-white">{{ sub.name }}</td>
+            <td>Sem {{ sub.semester }}</td>
+            <td class="tabular-nums">{{ sub.credits }}</td>
+            <td class="text-center">
+              <span class="badge bg-secondary-subtle text-secondary fs-6 tabular-nums">{{ sub.sessions_count }}</span>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-4 text-muted">
+              No subjects registered for this department.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

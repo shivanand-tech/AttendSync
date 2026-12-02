@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Import Preview — {{ batch.batch_id }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'events:event_detail' event.id %}">{{ event.code }} Dossier</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Import Preview</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-1 mb-2">
+        <h1 class="h3 font-headline fw-bold text-white mb-0">Participant Import Preview</h1>
+        <span class="badge bg-primary-subtle text-primary font-mono">{{ batch.batch_id }}</span>
+        <span class="badge bg-secondary-subtle text-secondary">{{ batch.get_file_type_display }}</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <span class="as-meta-pill">{{ event.name }} ({{ event.code }})</span>
+        <span class="as-meta-pill as-meta-pill-mono">{{ batch.file_name }}</span>
+      </div>
+    </div>
+    <a href="{% url 'events:event_detail' event.id %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Event Dossier
+    </a>
+  </div>
+
+  <!-- Metric Statistics Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="as-kpi-card as-kpi-accent-primary h-100 p-3 text-center">
+        <div class="text-muted small fw-medium">Total Rows</div>
+        <div class="h3 font-headline fw-bold mb-0 text-white tabular-nums mt-1">{{ batch.total_rows }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="as-kpi-card as-kpi-accent-success h-100 p-3 text-center">
+        <div class="text-success small fw-medium">Exact Match</div>
+        <div class="h3 font-headline fw-bold mb-0 text-success tabular-nums mt-1">{{ batch.matched_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="as-kpi-card as-kpi-accent-warning h-100 p-3 text-center">
+        <div class="text-warning small fw-medium">Name Mismatches</div>
+        <div class="h3 font-headline fw-bold mb-0 text-warning tabular-nums mt-1">{{ batch.name_mismatch_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="as-kpi-card as-kpi-accent-danger h-100 p-3 text-center">
+        <div class="text-danger small fw-medium">Not in DB</div>
+        <div class="h3 font-headline fw-bold mb-0 text-danger tabular-nums mt-1">{{ batch.not_found_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="as-kpi-card as-kpi-accent-cyan h-100 p-3 text-center">
+        <div class="text-info small fw-medium">Duplicates</div>
+        <div class="h3 font-headline fw-bold mb-0 text-info tabular-nums mt-1">{{ batch.duplicate_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="as-kpi-card as-kpi-accent-danger h-100 p-3 text-center">
+        <div class="text-muted small fw-medium">Invalid USNs</div>
+        <div class="h3 font-headline fw-bold mb-0 text-white tabular-nums mt-1">{{ batch.invalid_count }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diagnostic Alert Banner -->
+  <div class="card mb-4">
+    <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="small">
+        <i class="bi bi-fingerprint text-primary me-1"></i> SHA-256 Hash: <code class="small text-info">{{ batch.file_hash }}</code>
+      </div>
+      <div class="small text-muted tabular-nums">
+        Uploaded by <strong class="text-white">{{ batch.uploaded_by.display_name }}</strong> on {{ batch.created_at|date:"d M Y, H:i" }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Form to Commit Preview Rows -->
+  <form method="post" action="{% url 'events:batch_commit' batch.id %}">
+    {% csrf_token %}
+
+    <div class="card mb-4">
+      <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold text-white">
+          <i class="bi bi-list-check text-primary me-2"></i> Extracted Participant Entries ({{ preview_rows|length }})
+        </span>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="?status=" class="btn btn-sm {% if not selected_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+          <a href="?status=EXACT_MATCH" class="btn btn-sm {% if selected_filter == 'EXACT_MATCH' %}btn-success{% else %}btn-outline-success{% endif %}">Exact Match</a>
+          <a href="?status=NAME_MISMATCH" class="btn btn-sm {% if selected_filter == 'NAME_MISMATCH' %}btn-warning{% else %}btn-outline-warning{% endif %}">Name Mismatches</a>
+          <a href="?status=STUDENT_NOT_FOUND" class="btn btn-sm {% if selected_filter == 'STUDENT_NOT_FOUND' %}btn-danger{% else %}btn-outline-danger{% endif %}">Not Found</a>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th class="ps-3" style="width: 50px;">#</th>
+              <th>Source USN</th>
+              <th>Source Name</th>
+              <th>Database Student</th>
+              <th>Dept / Sem</th>
+              <th>Match Status</th>
+              <th>Diagnostic Notes</th>
+              <th class="text-center" style="width: 120px;">Override Name</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in preview_rows %}
+            <tr>
+              <td class="ps-3 text-muted small tabular-nums">{{ r.index }}</td>
+              <td>
+                <span class="fw-bold font-mono text-info">{{ r.source_usn|default:"—" }}</span>
+              </td>
+              <td>
+                <div class="fw-medium text-white">{{ r.source_name|default:"—" }}</div>
+                <div class="small text-muted">{{ r.role }} &bull; {{ r.source_row }}</div>
+              </td>
+              <td>
+                {% if r.matched_name %}
+                  <div class="fw-semibold text-success">{{ r.matched_name }}</div>
+                  <div class="small font-mono text-muted">{{ r.matched_usn }}</div>
+                {% else %}
+                  <span class="text-muted small">No profile matched</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if r.department %}
+                  <span class="badge bg-secondary-subtle text-secondary font-mono">{{ r.department }} &bull; Sem {{ r.semester }}</span>
+                {% else %}
+                  <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if r.match_status == 'EXACT_MATCH' %}
+                  <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i>Exact Match</span>
+                {% elif r.match_status == 'NAME_MISMATCH' %}
+                  <span class="badge bg-warning-subtle text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Name Mismatch</span>
+                {% elif r.match_status == 'STUDENT_NOT_FOUND' %}
+                  <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-circle me-1"></i>Not Found</span>
+                {% elif r.match_status == 'DUPLICATE_ENTRY' %}
+                  <span class="badge bg-info-subtle text-info">Duplicate</span>
+                {% elif r.match_status == 'INVALID_USN' or r.match_status == 'MISSING_USN' %}
+                  <span class="badge bg-danger-subtle text-danger">Invalid Format</span>
+                {% else %}
+                  <span class="badge bg-secondary-subtle text-secondary">{{ r.match_status }}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if r.warning %}
+                  <span class="small text-danger">{{ r.warning }}</span>
+                {% else %}
+                  <span class="small text-muted">Ready to commit</span>
+                {% endif %}
+              </td>
+              <td class="text-center">
+                {% if r.match_status == 'NAME_MISMATCH' %}
+                  <div class="form-check d-flex justify-content-center">
+                    <input type="checkbox" name="override_indices" value="{{ r.index }}" class="form-check-input" id="override_{{ r.index }}" title="Confirm identity despite name spelling difference">
+                  </div>
+                {% else %}
+                  <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="8" class="text-center py-4 text-muted small">No rows match the selected filter.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card-footer py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-muted">
+          <i class="bi bi-info-circle me-1"></i> Rows with "Name Mismatch" will be flagged unless checked for override confirmation. Invalid/Missing USNs are automatically skipped.
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{% url 'events:event_detail' event.id %}" class="btn btn-outline-secondary">
+            Cancel Import
+          </a>
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-check2-circle me-1"></i> Commit to Event Participants
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Faculty Attendance Workspace — AttendSync{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <!-- Stitch Header Bar -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 pb-3 border-bottom gap-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="as-breadcrumb">
+        <a href="{% url 'core:lecturer_dashboard' %}">Lecturer Portal</a>
+        <i class="bi bi-chevron-right" style="font-size: 0.7rem;"></i>
+        <span class="text-primary">Attendance Management</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h1 class="h3 font-headline fw-bold text-white mb-0">Faculty Attendance Workspace</h1>
+        <span class="as-meta-pill as-meta-pill-mono">
+          ID: {{ lecturer.faculty_id }}
+        </span>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="as-meta-pill">{{ lecturer.name }}</span>
+        <span class="as-meta-pill">Department of {{ lecturer.department.name }}</span>
+        <span class="as-meta-pill">Academic Year {{ lecturer.academic_year|default:"2026-27" }}</span>
+      </div>
+    </div>
+    <div>
+      <a href="{% url 'attendance:session_create' %}" class="btn btn-primary">
+        <i class="bi bi-journal-plus me-1"></i> Conduct &amp; Mark Session
+      </a>
+    </div>
+  </div>
+
+  <!-- Today's Classes -->
+  <div class="card mb-4">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-calendar-event text-primary"></i>
+        <h5 class="fw-bold mb-0 text-white">Today's Sessions ({{ today|date:"d M Y" }})</h5>
+      </div>
+      <span class="badge bg-primary-subtle text-primary font-mono tabular-nums">{{ today_sessions.count }} scheduled</span>
+    </div>
+    <div class="card-body">
+      {% if today_sessions %}
+      <div class="row g-3">
+        {% for sess in today_sessions %}
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="as-sim-box p-3 h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="badge bg-primary font-mono">{{ sess.subject.code }}</span>
+                <span class="badge {% if sess.status == 'CONDUCTED' %}bg-success{% elif sess.status == 'DRAFT' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                  {{ sess.get_status_display }}
+                </span>
+              </div>
+              <h6 class="fw-bold text-white mb-1">{{ sess.subject.name }}</h6>
+              <div class="small text-muted mb-2 tabular-nums">
+                Section: {{ sess.class_section.section }} (Sem {{ sess.class_section.semester }}) &bull; Period {{ sess.period_number }}
+              </div>
+            </div>
+            <div class="pt-2 border-top d-flex gap-2">
+              {% if sess.status == 'CONDUCTED' %}
+                <a href="{% url 'attendance:session_detail' sess.id %}" class="btn btn-sm btn-outline-secondary flex-grow-1">
+                  <i class="bi bi-eye me-1"></i> View Records
+                </a>
+              {% else %}
+                <a href="{% url 'attendance:mark_attendance' sess.id %}" class="btn btn-sm btn-success flex-grow-1">
+                  <i class="bi bi-check2-circle me-1"></i> Mark Attendance
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">
+        <i class="bi bi-calendar-check fs-2 d-block mb-2"></i>
+        No sessions scheduled or initiated for today yet.
+        <div class="mt-2">
+          <a href="{% url 'attendance:session_create' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i> Schedule Session Now
+          </a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Assigned Courses & Cohorts -->
+  <div class="card mb-4">
+    <div class="card-header py-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="fw-bold mb-0 text-white">Authorized Courses &amp; Cohorts</h5>
+        <span class="text-muted small">Only assigned courses permit attendance capture</span>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Course Code</th>
+            <th>Course Name</th>
+            <th>Semester</th>
+            <th>Section</th>
+            <th>Academic Year</th>
+            <th class="text-end">Quick Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for asgn in assignments %}
+          <tr>
+            <td class="font-mono fw-bold text-info">{{ asgn.subject.code }}</td>
+            <td class="text-white">{{ asgn.subject.name }}</td>
+            <td>Sem {{ asgn.class_section.semester }}</td>
+            <td><span class="badge bg-secondary-subtle text-secondary">Sec {{ asgn.class_section.section }}</span></td>
+            <td class="tabular-nums">{{ asgn.academic_year }}</td>
+            <td class="text-end">
+              <a href="{% url 'attendance:session_create' %}?subject={{ asgn.subject.id }}&section={{ asgn.class_section.id }}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-plus-circle me-1"></i> Start Session
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              No active course assignments found for your faculty profile. Contact your HOD.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Recent Session History -->
+    <div class="col-12 col-lg-7">
+      <div class="card h-100">
+        <div class="card-header py-3">
+          <h5 class="fw-bold mb-0 text-white">Recent Conducted Sessions History</h5>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Course</th>
+                <th>Sec</th>
+                <th>Period</th>
+                <th>Attendance</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in recent_sessions %}
+              <tr>
+                <td class="fw-semibold text-white tabular-nums">{{ s.date|date:"d M Y" }}</td>
+                <td class="font-mono text-info">{{ s.subject.code }}</td>
+                <td>{{ s.class_section.section }}</td>
+                <td class="tabular-nums">P{{ s.period_number }}</td>
+                <td>
+                  <span class="badge bg-success-subtle text-success tabular-nums">
+                    {{ s.present_count }} / {{ s.total_students }} Present
+                  </span>
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'attendance:session_detail' s.id %}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-eye"></i> Details
+                  </a>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">
+                  No sessions conducted yet.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- My Correction Requests -->
+    <div class="col-12 col-lg-5">
+      <div class="card h-100">
+        <div class="card-header py-3">
+          <h5 class="fw-bold mb-0 text-white">Correction Requests (HOD Review)</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="list-group list-group-flush">
+            {% for corr in my_corrections %}
+            <div class="list-group-item py-3">
+              <div class="d-flex justify-content-between align-items-start mb-1">
+                <span class="fw-bold font-mono text-info">{{ corr.student.usn }}</span>
+                <span class="badge {% if corr.status == 'APPROVED' %}bg-success{% elif corr.status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                  {{ corr.get_status_display }}
+                </span>
+              </div>
+              <div class="small text-muted mb-1">
+                {{ corr.session.subject.code }} &bull; {{ corr.session.date|date:"d M Y" }}
+              </div>
+              <div class="small">
+                Change: <span class="badge bg-secondary-subtle text-secondary">{{ corr.previous_status }}</span> &rarr; <span class="badge bg-primary-subtle text-primary">{{ corr.requested_status }}</span>
+              </div>
+              <div class="small text-muted fst-italic mt-1">
+                "{{ corr.reason|truncatechars:60 }}"
+              </div>
+            </div>
+            {% empty %}
+            <div class="text-center py-4 text-muted">
+              No correction requests submitted.
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="mb-4">
+    <a href="{% url 'benefits:category_list' %}" class="text-decoration-none text-muted small">
+      <i class="bi bi-arrow-left me-1"></i> Back to Categories
+    </a>
+    <h3 class="fw-bold mt-2 mb-1">{{ title }}</h3>
+    <p class="text-muted mb-0">Configure category parameters, deadline rules, and verification requirements.</p>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+      <div class="card shadow-sm border-0">
+        <div class="card-body p-4">
+          <form method="post">
+            {% csrf_token %}
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-8">
+                <label class="form-label fw-semibold">Category Name <span class="text-danger">*</span></label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-semibold">Category Code <span class="text-danger">*</span></label>
+                {{ form.code }}
+                {% if form.code.errors %}<div class="text-danger small mt-1">{{ form.code.errors.0 }}</div>{% endif %}
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Category Type</label>
+                {{ form.category_type }}
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Deadline Calculation Rule</label>
+                {{ form.deadline_rule }}
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Standard Deadline (Working Days)</label>
+                {{ form.standard_deadline_days }}
+                <div class="form-text">Weekends are automatically excluded from calculation.</div>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold">Max Allowed Days per Semester</label>
+                {{ form.max_days_allowed_per_semester }}
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Policy Description</label>
+              {{ form.description }}
+            </div>
+
+            <div class="card bg-light border-0 p-3 mb-4">
+              <div class="fw-semibold mb-2">Workflow &amp; Enforcement Flags</div>
+              <div class="form-check mb-2">
+                {{ form.requires_lecturer_verification }}
+                <label class="form-check-label small" for="{{ form.requires_lecturer_verification.id_for_label }}">
+                  <strong>Require Faculty Verification</strong> (Subject faculty must review before HOD approval)
+                </label>
+              </div>
+              <div class="form-check mb-2">
+                {{ form.requires_document_upload }}
+                <label class="form-check-label small" for="{{ form.requires_document_upload.id_for_label }}">
+                  <strong>Mandatory Evidence Upload</strong> (Student must provide certificate / doctor note)
+                </label>
+              </div>
+              <div class="form-check mb-2">
+                {{ form.allow_late_submission_with_exception }}
+                <label class="form-check-label small" for="{{ form.allow_late_submission_with_exception.id_for_label }}">
+                  <strong>Allow Late Submissions with Reason</strong> (Routes to Exception Review for HOD)
+                </label>
+              </div>
+              <div class="form-check">
+                {{ form.is_active }}
+                <label class="form-check-label small" for="{{ form.is_active.id_for_label }}">
+                  <strong>Active Category</strong> (Visible for student applications)
+                </label>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+              <a href="{% url 'benefits:category_list' %}" class="btn btn-outline-secondary">Cancel</a>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-save me-1"></i> Save Category Policy
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

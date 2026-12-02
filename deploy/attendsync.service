@@ -1,0 +1,31 @@
+[Unit]
+Description=AttendSync Gunicorn Application Server
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/attendsync
+EnvironmentFile=/var/www/attendsync/.env
+ExecStart=/var/www/attendsync/venv/bin/gunicorn \
+          --workers 4 \
+          --threads 2 \
+          --worker-class gthread \
+          --bind 127.0.0.1:8000 \
+          --timeout 120 \
+          --access-logfile /var/log/attendsync/gunicorn_access.log \
+          --error-logfile /var/log/attendsync/gunicorn_error.log \
+          --capture-output \
+          --log-level info \
+          config.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=30
+PrivateTmp=true
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

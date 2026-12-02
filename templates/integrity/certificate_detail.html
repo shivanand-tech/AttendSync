@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block title %}Official Certificate — {{ cert.certificate_id }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <!-- Top Header & Breadcrumb -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <a href="{% url 'benefits:ticket_detail' ticket.id %}" class="text-decoration-none text-muted small">
+        <i class="bi bi-arrow-left me-1"></i> Back to Ticket {{ ticket.ticket_number }}
+      </a>
+      <div class="d-flex align-items-center gap-2 mt-1">
+        <h3 class="fw-bold mb-0 font-monospace text-primary">{{ cert.certificate_id }}</h3>
+        <span class="badge bg-secondary-subtle text-secondary border">v{{ cert.version }}</span>
+        {% if cert.is_latest %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle">Latest</span>
+        {% endif %}
+        <span class="badge {% if cert.status == 'VALID' %}bg-success{% elif cert.status == 'REVOKED' %}bg-danger{% elif cert.status == 'SUPERSEDED' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+          {{ cert.get_status_display }}
+        </span>
+      </div>
+      <p class="text-muted small mb-0">
+        Official Attendance Accreditation Certificate &bull; Student: <strong>{{ cert.student.user.full_name }}</strong> ({{ cert.student.usn }}) &bull; Issued {{ cert.issue_timestamp|date:"d M Y, H:i" }}
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'integrity:download_certificate_pdf' cert.certificate_id %}" target="_blank" class="btn btn-primary">
+        <i class="bi bi-file-earmark-pdf me-1"></i> Download Official PDF
+      </a>
+      <a href="{% url 'integrity:public_verify_certificate' cert.verification_code %}" target="_blank" class="btn btn-outline-secondary">
+        <i class="bi bi-qr-code me-1"></i> View Verification Page
+      </a>
+    </div>
+  </div>
+
+  {% if cert.is_revoked %}
+  <div class="alert alert-danger d-flex align-items-center gap-3 shadow-sm mb-4">
+    <i class="bi bi-exclamation-octagon-fill fs-3 text-danger"></i>
+    <div>
+      <div class="fw-bold">This Official Accreditation Certificate Has Been Formally REVOKED</div>
+      <div class="small">
+        Reason: <strong>{{ cert.revocation_reason }}</strong> &bull; Revoked by {{ cert.revoked_by.display_name|default:"HOD" }} on {{ cert.revoked_at|date:"d M Y, H:i" }}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4">
+    <!-- Left Column: Certificate Overview & Verification Token -->
+    <div class="col-12 col-lg-8">
+      <!-- Certificate Details Card -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-award text-primary me-2"></i>Accreditation Record Overview
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Student</span>
+              <span class="fw-semibold">{{ cert.student.user.full_name }}</span>
+            </div>
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">USN</span>
+              <span class="font-monospace fw-semibold">{{ cert.student.usn }}</span>
+            </div>
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Department</span>
+              <span>{{ cert.department.name }} ({{ cert.department.code }})</span>
+            </div>
+
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Accredited Category</span>
+              <span class="fw-semibold text-primary">{{ cert.category_name }}</span>
+            </div>
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Approved Date Range</span>
+              <span class="fw-semibold">{{ cert.approved_start_date|date:"d M Y" }} &rarr; {{ cert.approved_end_date|date:"d M Y" }}</span>
+            </div>
+            <div class="col-6 col-md-4">
+              <span class="text-muted small d-block">Accredited Duration</span>
+              <span class="badge bg-secondary-subtle text-secondary">{{ cert.total_days }} Academic Day{{ cert.total_days|pluralize }}</span>
+            </div>
+
+            <div class="col-6 col-md-6">
+              <span class="text-muted small d-block">Event / Activity</span>
+              <span>{{ cert.event_or_ref_name|default:cert.category_name }}</span>
+            </div>
+            <div class="col-6 col-md-6">
+              <span class="text-muted small d-block">Approved Periods</span>
+              <span>{{ cert.approved_periods }}</span>
+            </div>
+          </div>
+
+          <div class="alert alert-light border py-2 px-3 mb-0 small">
+            <div class="d-flex justify-content-between align-items-center">
+              <span><strong>Issuing Authority:</strong> {{ cert.hod_approver.display_name|default:"Office of Head of Department" }}</span>
+              <span class="text-muted">Approval Date: {{ cert.approved_at|date:"d M Y, H:i" }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cryptographic Fingerprint Card (Requirement 9) -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-fingerprint text-primary me-2"></i>Cryptographic Anti-Tampering Fingerprint
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label small text-muted mb-1">SHA-256 Digest of Generated PDF</label>
+            <div class="input-group">
+              <input type="text" class="form-control font-monospace text-sm bg-light" value="{{ cert.sha256_hash }}" readonly id="certHashInput">
+              <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('certHashInput').value); alert('SHA-256 hash copied to clipboard!');">
+                <i class="bi bi-clipboard"></i> Copy
+              </button>
+            </div>
+            <div class="form-text small">
+              This hash was computed upon generation by the AttendSync Anti-Tampering engine. Any modification to text, dates, or signatures will cause an integrity mismatch.
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label small text-muted mb-1">Public Verification URL</label>
+            <div class="input-group">
+              <input type="text" class="form-control font-monospace text-sm bg-light" value="{{ verification_url }}" readonly id="certUrlInput">
+              <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('certUrlInput').value); alert('Verification URL copied to clipboard!');">
+                <i class="bi bi-clipboard"></i> Copy
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Revocation Drawer (for HOD / Admin) -->
+      {% if can_revoke %}
+        <div class="card shadow-sm border-0 border-danger mb-4">
+          <div class="card-header bg-danger-subtle text-danger-emphasis py-3 fw-bold">
+            <i class="bi bi-shield-x me-2"></i>Revoke Official Certificate
+          </div>
+          <div class="card-body">
+            <form method="post" action="{% url 'integrity:revoke_certificate' cert.certificate_id %}">
+              {% csrf_token %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Audit Rationale for Revocation <span class="text-danger">*</span></label>
+                {{ revoke_form.revocation_reason }}
+                <div class="form-text small">
+                  Provide an official reason for revoking this certificate. The public verification page will immediately display REVOKED status.
+                </div>
+              </div>
+              <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to revoke this official certificate? This action will be permanently logged in the audit trail.');">
+                <i class="bi bi-x-circle me-1"></i> Formally Revoke Accreditation
+              </button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Right Column: QR Code & Version Lifecycle -->
+    <div class="col-12 col-lg-4">
+      <!-- QR Code Preview Card (Requirement 8) -->
+      <div class="card shadow-sm border-0 mb-4 text-center">
+        <div class="card-header bg-white py-3 fw-bold">
+          <i class="bi bi-qr-code text-primary me-2"></i>Anti-Tamper QR Verification
+        </div>
+        <div class="card-body py-4">
+          <div class="d-inline-block p-3 border rounded bg-light mb-2">
+            <a href="{% url 'integrity:public_verify_certificate' cert.verification_code %}" target="_blank">
+              <img src="{% url 'integrity:public_verify_certificate' cert.verification_code %}?format=qr" alt="QR Code" style="width: 150px; height: 150px;" class="img-fluid" onerror="this.onerror=null; this.src='https://api.qrserver.com/v1/create-qr-code/?size=150x150&data={{ verification_url|urlencode }}';">
+            </a>
+          </div>
+          <div class="small fw-semibold text-dark">Scan to Verify Institutional Validity</div>
+          <div class="small text-muted font-monospace mt-1">Token: {{ cert.verification_code|slice:":12" }}...</div>
+          <div class="mt-3">
+            <a href="{% url 'integrity:public_verify_certificate' cert.verification_code %}" target="_blank" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-box-arrow-up-right me-1"></i> Open Verification Link
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Version Lifecycle Card (Requirement 10) -->
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-clock-history text-secondary me-2"></i> Version History</span>
+          <span class="badge bg-light text-dark border">{{ all_versions|length }} Version{{ all_versions|length|pluralize }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="list-group list-group-flush small">
+            {% for v in all_versions %}
+              <div class="list-group-item p-3 {% if v.certificate_id == cert.certificate_id %}bg-light{% endif %}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="font-monospace fw-bold text-primary">{{ v.certificate_id }}</span>
+                  <div>
+                    <span class="badge bg-secondary-subtle text-secondary me-1">v{{ v.version }}</span>
+                    {% if v.is_latest %}
+                      <span class="badge bg-success-subtle text-success">Latest</span>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center text-muted">
+                  <span>Issued {{ v.issue_timestamp|date:"d M Y" }}</span>
+                  <span class="badge {% if v.status == 'VALID' %}bg-success{% elif v.status == 'REVOKED' %}bg-danger{% elif v.status == 'SUPERSEDED' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                    {{ v.get_status_display }}
+                  </span>
+                </div>
+                {% if v.certificate_id != cert.certificate_id %}
+                  <div class="mt-2 text-end">
+                    <a href="{% url 'integrity:certificate_detail' v.certificate_id %}" class="btn btn-sm btn-outline-secondary py-0">
+                      View Version
+                    </a>
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
