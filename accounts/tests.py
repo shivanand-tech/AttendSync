@@ -249,3 +249,177 @@ class AdminUserManagementTests(TestCase):
         self.assertGreater(AuditLog.objects.count(), initial_count)
         latest = AuditLog.objects.first()
         self.assertEqual(latest.action, 'USER_CREATED')
+
+
+class AccountAuthorizationAndRoutingTests(TestCase):
+    """Comprehensive tests for pending/approved/rejected/disabled accounts, 404 prevention, and 6-role routing."""
+
+    def setUp(self):
+        self.client = Client()
+        self.dept_cse = Department.objects.create(code="CSE", name="Computer Science & Engineering")
+        self.dept_ece = Department.objects.create(code="ECE", name="Electronics & Communication")
+
+        self.admin = User.objects.create_user(
+            username="auth_admin", password="Password@123", role=UserRole.ADMIN
+        )
+        self.hod_cse = User.objects.create_user(
+            username="auth_hod", password="Password@123", role=UserRole.HOD,
+            faculty_id="FAC-AUTH-01", department=self.dept_cse
+        )
+        self.ug_coord = User.objects.create_user(
+            username="auth_ug", password="Password@123", role=UserRole.UG_COORDINATOR,
+            faculty_id="FAC-AUTH-02", department=self.dept_cse
+        )
+        self.lecturer = User.objects.create_user(
+            username="auth_lec", password="Password@123", role=UserRole.LECTURER,
+            faculty_id="FAC-AUTH-03", department=self.dept_cse
+        )
+        self.coord = User.objects.create_user(
+            username="auth_coord", password="Password@123", role=UserRole.EVENT_COORDINATOR,
+            faculty_id="FAC-AUTH-04", department=self.dept_cse
+        )
+
+    def test_new_student_created_via_academic_defaults_to_pending_and_cannot_access_dashboard(self):
+        """Creating a student profile without explicit authorization creates a PENDING portal account."""
+        from academic.models import EnrollmentStatus, StudentProfile
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse('academic:student_create'), {
+            'usn': '1CS24CS099',
+            'full_name': 'Pending Student',
+            'email': 'pending@college.edu',
+            'phone': '9876543210',
+            'department': self.dept_cse.id,
+            'enrollment_status': EnrollmentStatus.ENROLLED,
+            'is_active': True,
+            'create_portal_user': True,
+            # authorize_portal_user omitted -> defaults to False (PENDING)
+        })
+        self.assertEqual(resp.status_code, 302)
+        profile = StudentProfile.objects.get(usn='1CS24CS099')
+        self.assertEqual(profile.user.approval_status, 'PENDING')
+
+        # Student attempts login -> blocked with awaiting authorization message
+        self.client.logout()
+        login_resp = self.client.post(reverse('accounts:login'), {
+            'username': '1CS24CS099',
+            'password': 'Pass@1CS2123',
+        })
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertContains(login_resp, 'awaiting authorization')
+        self.assertFalse(login_resp.wsgi_request.user.is_authenticated)
+
+        # Direct URL access attempt while force-logged-in -> middleware blocks, logs out, & redirects to account_status
+        for protected_url in (
+            reverse('core:student_dashboard'),
+            reverse('attendance:student_dashboard'),
+            reverse('academic:my_profile'),
+            reverse('benefits:student_ticket_list'),
+            reverse('notifications:list'),
+        ):
+            self.client.force_login(profile.user)
+            r = self.client.get(protected_url)
+            self.assertEqual(r.status_code, 302)
+            self.assertIn(reverse('accounts:account_status'), r['Location'])
+
+    def test_approve_student_then_login_and_access_dashboard(self):
+        """Approving a pending student allows login and clean dashboard access without 404."""
+        from academic.models import StudentProfile
+        pending_user = User.objects.create_user(
+            username='1CS24CS100', password='Password@123', role=UserRole.STUDENT,
+            usn='1CS24CS100', department=self.dept_cse, approval_status='PENDING'
+        )
+        profile = StudentProfile.objects.create(
+            user=pending_user, usn='1CS24CS100', full_name='Approved Student',
+            department=self.dept_cse
+        )
+
+        # HOD of same department approves student
+        self.client.force_login(self.hod_cse)
+        approve_resp = self.client.post(reverse('academic:student_approve', args=[profile.id]))
+        self.assertEqual(approve_resp.status_code, 302)
+        pending_user.refresh_from_db()
+        self.assertEqual(pending_user.approval_status, 'APPROVED')
+        self.assertEqual(pending_user.approved_by, self.hod_cse)
+
+        # Now student logs in and reaches student dashboard cleanly
+        self.client.logout()
+        login_resp = self.client.post(reverse('accounts:login'), {
+            'username': '1CS24CS100',
+            'password': 'Password@123',
+        })
+        self.assertRedirects(login_resp, reverse('core:student_dashboard'))
+        dash_resp = self.client.get(reverse('core:student_dashboard'))
+        self.assertEqual(dash_resp.status_code, 200)
+
+    def test_rejected_and_disabled_students_are_blocked(self):
+        """Rejected and disabled students cannot log in or access protected URLs."""
+        rejected = User.objects.create_user(
+            username='1CS24CS101', password='Password@123', role=UserRole.STUDENT,
+            usn='1CS24CS101', department=self.dept_cse, approval_status='REJECTED',
+            rejection_reason='Invalid USN proof'
+        )
+        disabled = User.objects.create_user(
+            username='1CS24CS102', password='Password@123', role=UserRole.STUDENT,
+            usn='1CS24CS102', department=self.dept_cse, is_active=False
+        )
+
+        r1 = self.client.post(reverse('accounts:login'), {'username': '1CS24CS101', 'password': 'Password@123'})
+        self.assertEqual(r1.status_code, 200)
+        self.assertContains(r1, 'rejected')
+        self.assertFalse(r1.wsgi_request.user.is_authenticated)
+
+        r2 = self.client.post(reverse('accounts:login'), {'username': '1CS24CS102', 'password': 'Password@123'})
+        self.assertEqual(r2.status_code, 200)
+        self.assertContains(r2, 'deactivated')
+        self.assertFalse(r2.wsgi_request.user.is_authenticated)
+
+        # Direct URL access blocked by middleware
+        self.client.force_login(rejected)
+        self.assertIn(reverse('accounts:account_status'), self.client.get(reverse('core:student_dashboard'))['Location'])
+
+    def test_unlinked_approved_student_profile_does_not_404(self):
+        """An approved student without a linked StudentProfile gets a friendly pending page instead of 404."""
+        unlinked_student = User.objects.create_user(
+            username='1CS24CS103', password='Password@123', role=UserRole.STUDENT,
+            usn='1CS24CS103', department=self.dept_cse, approval_status='APPROVED'
+        )
+        self.client.force_login(unlinked_student)
+        self.assertEqual(self.client.get(reverse('core:student_dashboard')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('academic:my_profile')).status_code, 200)
+        att_resp = self.client.get(reverse('attendance:student_dashboard'), follow=True)
+        self.assertEqual(att_resp.status_code, 200)
+
+    def test_all_six_roles_dashboard_routing_and_logout(self):
+        """Every valid authorized role routes to its designated dashboard and logs out cleanly."""
+        approved_stu = User.objects.create_user(
+            username='1CS24CS104', password='Password@123', role=UserRole.STUDENT,
+            usn='1CS24CS104', department=self.dept_cse, approval_status='APPROVED'
+        )
+        role_targets = [
+            (approved_stu, reverse('core:student_dashboard')),
+            (self.lecturer, reverse('core:lecturer_dashboard')),
+            (self.hod_cse, reverse('core:hod_dashboard')),
+            (self.ug_coord, reverse('core:hod_dashboard')),
+            (self.coord, reverse('core:coordinator_dashboard')),
+            (self.admin, reverse('core:admin_dashboard')),
+        ]
+        for usr, expected_url in role_targets:
+            self.client.force_login(usr)
+            r = self.client.get(reverse('core:dashboard_router'))
+            self.assertRedirects(r, expected_url)
+            out = self.client.get(reverse('accounts:logout'))
+            self.assertRedirects(out, reverse('accounts:login'))
+
+    def test_student_cannot_approve_self_or_other_students(self):
+        """Students cannot invoke approval endpoints."""
+        from academic.models import StudentProfile
+        stu_user = User.objects.create_user(
+            username='1CS24CS105', password='Password@123', role=UserRole.STUDENT,
+            usn='1CS24CS105', department=self.dept_cse, approval_status='APPROVED'
+        )
+        profile = StudentProfile.objects.create(
+            user=stu_user, usn='1CS24CS105', full_name='Self Test', department=self.dept_cse
+        )
+        self.client.force_login(stu_user)
+        self.assertEqual(self.client.post(reverse('accounts:user_approve', args=[stu_user.id])).status_code, 403)
+        self.assertEqual(self.client.post(reverse('academic:student_approve', args=[profile.id])).status_code, 403)

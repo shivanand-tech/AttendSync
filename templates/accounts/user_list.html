@@ -110,8 +110,12 @@
             </td>
             <td class="font-mono">{{ u.department.code|default:"&mdash;" }}</td>
             <td>
-              {% if u.is_active %}
-                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
+              {% if u.is_active and u.approval_status == 'APPROVED' %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Authorized</span>
+              {% elif u.approval_status == 'PENDING' %}
+                <span class="badge bg-warning-subtle text-warning"><i class="bi bi-hourglass-split me-1"></i>Pending</span>
+              {% elif u.approval_status == 'REJECTED' %}
+                <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-octagon-fill me-1"></i>Rejected</span>
               {% else %}
                 <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-circle-fill me-1"></i>Inactive</span>
               {% endif %}
@@ -126,6 +130,22 @@
                   <i class="bi bi-key"></i>
                 </a>
                 {% if u.id != request.user.id %}
+                {% if u.approval_status != 'APPROVED' %}
+                <form method="post" action="{% url 'accounts:user_approve' u.id %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-success" title="Authorize Account">
+                    <i class="bi bi-check-lg"></i>
+                  </button>
+                </form>
+                {% endif %}
+                {% if u.approval_status != 'REJECTED' %}
+                <form method="post" action="{% url 'accounts:user_reject' u.id %}" class="d-inline" onsubmit="return confirm('Reject authorization for this user?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-warning" title="Reject Authorization">
+                    <i class="bi bi-x-lg"></i>
+                  </button>
+                </form>
+                {% endif %}
                 <form method="post" action="{% url 'accounts:user_toggle_active' u.id %}" class="d-inline" onsubmit="return confirm('Are you sure you want to {% if u.is_active %}deactivate{% else %}activate{% endif %} this user?');">
                   {% csrf_token %}
                   <button type="submit" class="btn btn-outline-{% if u.is_active %}danger{% else %}success{% endif %}" title="{% if u.is_active %}Deactivate{% else %}Activate{% endif %}">

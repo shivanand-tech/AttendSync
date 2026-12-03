@@ -12,6 +12,12 @@ class UserRole(models.TextChoices):
     ADMIN = 'ADMIN', 'System Administrator'
 
 
+class AccountApprovalStatus(models.TextChoices):
+    PENDING = 'PENDING', 'Pending Authorization'
+    APPROVED = 'APPROVED', 'Approved'
+    REJECTED = 'REJECTED', 'Rejected'
+
+
 class User(AbstractUser):
     """
     AttendSync Custom User Model.
@@ -49,6 +55,23 @@ class User(AbstractUser):
         db_index=True,
         help_text="Faculty/Staff Employee ID for Faculty & Staff"
     )
+    approval_status = models.CharField(
+        max_length=20,
+        choices=AccountApprovalStatus.choices,
+        default=AccountApprovalStatus.APPROVED,
+        db_index=True,
+        help_text="Administrative authorization status for portal access"
+    )
+    approved_by = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_users',
+        help_text="Authority who authorized this account"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -110,6 +133,28 @@ class User(AbstractUser):
     @property
     def is_administrator(self):
         return self.role == UserRole.ADMIN or self.is_superuser
+
+    @property
+    def is_pending_approval(self):
+        return self.approval_status == AccountApprovalStatus.PENDING
+
+    @property
+    def is_rejected(self):
+        return self.approval_status == AccountApprovalStatus.REJECTED
+
+    @property
+    def is_authorized_for_portal(self):
+        """Returns True only if account is active, approved, and (if student) not suspended/deactivated."""
+        if not self.is_active:
+            return False
+        if self.approval_status != AccountApprovalStatus.APPROVED:
+            return False
+        if self.role == UserRole.STUDENT:
+            profile = getattr(self, 'student_profile', None)
+            if profile is not None:
+                if not profile.is_active or profile.enrollment_status in ('SUSPENDED', 'DROPOUT'):
+                    return False
+        return True
 
     @property
     def primary_identifier(self):

@@ -2,7 +2,7 @@ import re
 from django import forms
 from django.core.exceptions import ValidationError
 from core.models import Department
-from accounts.models import User, UserRole
+from accounts.models import AccountApprovalStatus, User, UserRole
 from .models import (
     ClassSection, StudentProfile, LecturerProfile,
     Subject, SubjectAssignment, EnrollmentStatus, ImportType
@@ -18,6 +18,12 @@ class StudentProfileForm(forms.ModelForm):
         initial=True,
         label="Provision Portal Login Account",
         help_text="Automatically create a login account with default credentials (USN as username)."
+    )
+    authorize_portal_user = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Authorize Portal Access Immediately",
+        help_text="Leave unchecked to require explicit approval before the student can access the portal."
     )
 
     class Meta:
@@ -56,6 +62,11 @@ class StudentProfileForm(forms.ModelForm):
             student.save()
             # If requested, link or create portal User account
             if self.cleaned_data.get('create_portal_user') and not student.user:
+                auth_status = (
+                    AccountApprovalStatus.APPROVED
+                    if self.cleaned_data.get('authorize_portal_user')
+                    else AccountApprovalStatus.PENDING
+                )
                 portal_user, created = User.objects.get_or_create(
                     username=student.usn,
                     defaults={
@@ -65,6 +76,7 @@ class StudentProfileForm(forms.ModelForm):
                         'department': student.department,
                         'usn': student.usn,
                         'is_active': student.is_active,
+                        'approval_status': auth_status,
                     }
                 )
                 if created:

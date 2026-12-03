@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth import authenticate, password_validation
 from django.core.exceptions import ValidationError
-from .models import User, UserRole
+from .models import AccountApprovalStatus, User, UserRole
 from core.models import Department
 
 
@@ -58,7 +58,7 @@ class UserCreationForm(forms.ModelForm):
         model = User
         fields = [
             'username', 'full_name', 'email', 'role',
-            'department', 'usn', 'faculty_id', 'is_active'
+            'department', 'usn', 'faculty_id', 'approval_status', 'is_active'
         ]
         widgets = {
             'username': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. 1CS21CS045 or FAC-CSE-101'}),
@@ -68,8 +68,14 @@ class UserCreationForm(forms.ModelForm):
             'department': forms.Select(attrs={'class': 'form-select'}),
             'usn': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'University Seat Number (Students only)'}),
             'faculty_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Employee ID (Faculty/Staff only)'}),
+            'approval_status': forms.Select(attrs={'class': 'form-select'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['approval_status'].required = False
+        self.fields['approval_status'].initial = AccountApprovalStatus.PENDING
 
     def clean_username(self):
         username = self.cleaned_data.get('username', '').strip()
@@ -127,6 +133,12 @@ class UserCreationForm(forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.set_password(self.cleaned_data['password'])
+        if not self.cleaned_data.get('approval_status'):
+            user.approval_status = (
+                AccountApprovalStatus.PENDING
+                if user.role == UserRole.STUDENT
+                else AccountApprovalStatus.APPROVED
+            )
         if commit:
             user.save()
         return user
@@ -140,7 +152,7 @@ class UserEditForm(forms.ModelForm):
         model = User
         fields = [
             'full_name', 'email', 'role',
-            'department', 'usn', 'faculty_id', 'is_active'
+            'department', 'usn', 'faculty_id', 'approval_status', 'is_active'
         ]
         widgets = {
             'full_name': forms.TextInput(attrs={'class': 'form-control'}),
@@ -149,6 +161,7 @@ class UserEditForm(forms.ModelForm):
             'department': forms.Select(attrs={'class': 'form-select'}),
             'usn': forms.TextInput(attrs={'class': 'form-control'}),
             'faculty_id': forms.TextInput(attrs={'class': 'form-control'}),
+            'approval_status': forms.Select(attrs={'class': 'form-select'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 

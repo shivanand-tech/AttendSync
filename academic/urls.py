@@ -9,6 +9,8 @@ urlpatterns = [
     path('students/create/', views.student_create_view, name='student_create'),
     path('students/<int:pk>/', views.student_detail_view, name='student_detail'),
     path('students/<int:pk>/edit/', views.student_edit_view, name='student_edit'),
+    path('students/<int:pk>/approve/', views.student_approve_view, name='student_approve'),
+    path('students/<int:pk>/reject/', views.student_reject_view, name='student_reject'),
     path('students/<int:pk>/toggle-active/', views.student_toggle_active_view, name='student_toggle_active'),
     path('my-profile/', views.my_student_profile_view, name='my_profile'),
 

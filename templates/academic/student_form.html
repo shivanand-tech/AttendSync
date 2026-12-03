@@ -97,14 +97,23 @@
         </div>
 
         {% if form.create_portal_user %}
-        <div class="bg-light p-3 rounded mb-4 border">
+        <div class="as-sim-box p-3 mb-4">
           <div class="form-check">
             {{ form.create_portal_user }}
-            <label class="form-check-label fw-semibold small" for="id_create_portal_user">
+            <label class="form-check-label fw-semibold small text-white" for="id_create_portal_user">
               {{ form.create_portal_user.label }}
             </label>
           </div>
           <div class="text-muted small ps-4 mt-1">{{ form.create_portal_user.help_text }}</div>
+          {% if form.authorize_portal_user %}
+          <div class="form-check mt-2 pt-2 border-top">
+            {{ form.authorize_portal_user }}
+            <label class="form-check-label fw-semibold small text-info" for="id_authorize_portal_user">
+              {{ form.authorize_portal_user.label }}
+            </label>
+          </div>
+          <div class="text-muted small ps-4 mt-1">{{ form.authorize_portal_user.help_text }}</div>
+          {% endif %}
         </div>
         {% endif %}
 

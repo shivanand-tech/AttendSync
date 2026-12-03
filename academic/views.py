@@ -5,8 +5,9 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
-from accounts.models import User, UserRole
+from accounts.models import AccountApprovalStatus, User, UserRole
 from accounts.permissions import admin_required, hod_required, is_hod_equivalent, lecturer_required, student_required
 from core.models import Department
 from core.services import log_audit
@@ -204,12 +205,86 @@ def student_toggle_active_view(request, pk):
 def my_student_profile_view(request):
     """
     Self-service view for logged-in students to view only their own academic profile.
+    Renders a clear pending-profile page instead of a 404 if profile linking is incomplete.
     """
-    profile = get_object_or_404(
-        StudentProfile.objects.select_related('department', 'class_section'),
+    profile = StudentProfile.objects.select_related('department', 'class_section').filter(
         user=request.user
-    )
+    ).first()
+    if not profile:
+        return render(request, 'academic/profile_pending.html', {
+            'profile_role': 'Student',
+            'dashboard_url_name': 'core:student_dashboard',
+        })
     return render(request, 'academic/student_detail.html', {'student': profile, 'is_self_view': True})
+
+
+def student_approve_view(request, pk):
+    """
+    Authorize a student profile and its linked portal login account.
+    Restricted to Admin or HOD/UG Coordinator of the student's department.
+    """
+    student = get_object_or_404(StudentProfile, pk=pk)
+    _check_academic_management_perm(request.user, student.department)
+
+    if request.method == 'POST':
+        if student.user and student.user_id == request.user.id:
+            messages.error(request, "You cannot authorize your own account.")
+            return redirect('academic:student_detail', pk=student.pk)
+
+        student.is_active = True
+        student.save(update_fields=['is_active'])
+        if student.user:
+            student.user.approval_status = AccountApprovalStatus.APPROVED
+            student.user.is_active = True
+            student.user.approved_by = request.user
+            student.user.approved_at = timezone.now()
+            student.user.rejection_reason = ""
+            student.user.save()
+
+        log_audit(
+            action='STUDENT_APPROVED',
+            request=request,
+            target_model='StudentProfile',
+            target_record_id=str(student.id),
+            reason=f"Authorized student account for {student.usn}",
+            metadata={'usn': student.usn}
+        )
+        messages.success(request, f"Student '{student.full_name}' ({student.usn}) has been authorized.")
+    return redirect('academic:student_detail', pk=student.pk)
+
+
+def student_reject_view(request, pk):
+    """
+    Reject a student portal account authorization request.
+    Restricted to Admin or HOD/UG Coordinator of the student's department.
+    """
+    student = get_object_or_404(StudentProfile, pk=pk)
+    _check_academic_management_perm(request.user, student.department)
+
+    if request.method == 'POST':
+        if student.user and student.user_id == request.user.id:
+            messages.error(request, "You cannot reject your own account.")
+            return redirect('academic:student_detail', pk=student.pk)
+
+        reason = request.POST.get('rejection_reason', '').strip()[:255] or "Rejected by academic authority."
+        student.is_active = False
+        student.save(update_fields=['is_active'])
+        if student.user:
+            student.user.approval_status = AccountApprovalStatus.REJECTED
+            student.user.is_active = False
+            student.user.rejection_reason = reason
+            student.user.save()
+
+        log_audit(
+            action='STUDENT_REJECTED',
+            request=request,
+            target_model='StudentProfile',
+            target_record_id=str(student.id),
+            reason=f"Rejected student account for {student.usn}: {reason}",
+            metadata={'usn': student.usn}
+        )
+        messages.warning(request, f"Student '{student.usn}' portal authorization has been rejected.")
+    return redirect('academic:student_detail', pk=student.pk)
 
 
 # ==========================================
@@ -363,8 +438,14 @@ def lecturer_toggle_active_view(request, pk):
 def my_lecturer_assignments_view(request):
     """
     Dedicated view for logged-in lecturers to view only their assigned subjects.
+    Renders a clear pending-profile page instead of a 404 if profile linking is incomplete.
     """
-    lecturer = get_object_or_404(LecturerProfile, user=request.user)
+    lecturer = LecturerProfile.objects.select_related('department').filter(user=request.user).first()
+    if not lecturer:
+        return render(request, 'academic/profile_pending.html', {
+            'profile_role': 'Faculty / Lecturer',
+            'dashboard_url_name': 'core:lecturer_dashboard',
+        })
     assignments = lecturer.assignments.select_related('subject', 'class_section').filter(is_active=True)
 
     return render(request, 'academic/lecturer_detail.html', {

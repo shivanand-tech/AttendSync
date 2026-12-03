@@ -5,16 +5,16 @@
 <div class="container text-center py-5">
   <div class="row justify-content-center">
     <div class="col-md-7 col-lg-6">
-      <div class="card p-5 shadow-sm border-0">
-        <div class="text-danger mb-3">
-          <i class="bi bi-shield-slash fs-1" style="font-size: 4rem !important;"></i>
+      <div class="card p-5">
+        <div class="as-kpi-icon bg-danger-subtle text-danger mx-auto mb-3" style="width: 72px; height: 72px; font-size: 2.2rem; border-radius: 50%;">
+          <i class="bi bi-shield-slash"></i>
         </div>
-        <h2 class="fw-bold text-dark">403 — Access Denied</h2>
+        <h2 class="h3 font-headline fw-bold text-white">403 — Access Denied</h2>
         <p class="text-muted mt-2">
           {{ message|default:"You do not possess the required role permissions to access this campus resource." }}
         </p>
-        <div class="alert alert-light border small text-muted text-start mt-3 mb-4">
-          <strong>Security Policy:</strong> AttendSync enforces strict backend role boundaries. Students, faculty, and administrative tiers are isolated.
+        <div class="as-sim-box small text-muted text-start p-3 mt-3 mb-4">
+          <strong class="text-white">Security Policy:</strong> AttendSync enforces strict backend role boundaries and account authorization rules. Students, faculty, and administrative tiers are isolated.
         </div>
         <div>
           <a href="{% url 'core:dashboard_router' %}" class="btn btn-primary">
@@ -26,4 +26,3 @@
   </div>
 </div>
 {% endblock %}
-

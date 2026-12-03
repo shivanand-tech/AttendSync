@@ -2,7 +2,7 @@ from functools import wraps
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
-from .models import UserRole
+from .models import AccountApprovalStatus, UserRole
 
 
 HOD_EQUIVALENT_ROLES = (UserRole.HOD, UserRole.UG_COORDINATOR)
@@ -19,6 +19,9 @@ def get_dashboard_url_for_user(user):
     """
     if not user or not user.is_authenticated:
         return reverse('accounts:login')
+
+    if not user.is_authorized_for_portal:
+        return f"{reverse('accounts:account_status')}?status={user.approval_status}"
 
     role_dashboards = {
         UserRole.STUDENT: 'core:student_dashboard',
@@ -45,6 +48,15 @@ def role_required(*allowed_roles):
 
             if not request.user.is_active:
                 raise PermissionDenied("Account is inactive.")
+
+            if request.user.approval_status == AccountApprovalStatus.PENDING:
+                raise PermissionDenied("Your account is awaiting authorization from the college administration.")
+
+            if request.user.approval_status == AccountApprovalStatus.REJECTED:
+                raise PermissionDenied("Your account authorization request was rejected.")
+
+            if not request.user.is_authorized_for_portal:
+                raise PermissionDenied("Your account is currently disabled or suspended.")
 
             # Superusers always have admin access
             user_role = request.user.role
@@ -74,6 +86,15 @@ class RoleRequiredMixin:
 
         if not request.user.is_active:
             raise PermissionDenied("Account is inactive.")
+
+        if request.user.approval_status == AccountApprovalStatus.PENDING:
+            raise PermissionDenied("Your account is awaiting authorization from the college administration.")
+
+        if request.user.approval_status == AccountApprovalStatus.REJECTED:
+            raise PermissionDenied("Your account authorization request was rejected.")
+
+        if not request.user.is_authorized_for_portal:
+            raise PermissionDenied("Your account is currently disabled or suspended.")
 
         if request.user.is_superuser and UserRole.ADMIN in self.allowed_roles:
             return super().dispatch(request, *args, **kwargs)

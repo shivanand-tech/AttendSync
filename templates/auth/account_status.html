@@ -1,0 +1,48 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ status_title|default:"Account Status" }} — AttendSync</title>
+  <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="auth-form-pane d-flex align-items-center justify-content-center min-vh-100 p-3">
+  <div class="auth-card-dark p-4 p-md-5 text-center" style="max-width: 520px;">
+    <div class="as-kpi-icon mx-auto mb-3 {% if status == 'PENDING' %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}" style="width: 68px; height: 68px; font-size: 2rem; border-radius: 50%;">
+      {% if status == 'PENDING' %}
+        <i class="bi bi-hourglass-split"></i>
+      {% elif status == 'REJECTED' %}
+        <i class="bi bi-x-octagon-fill"></i>
+      {% else %}
+        <i class="bi bi-shield-lock-fill"></i>
+      {% endif %}
+    </div>
+
+    <span class="badge {% if status == 'PENDING' %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %} font-mono mb-2">
+      {{ status|default:"PENDING" }}
+    </span>
+
+    <h1 class="h3 font-headline fw-bold text-white mb-2">
+      {{ status_title|default:"Account Pending Authorization" }}
+    </h1>
+
+    <p class="text-muted mb-4">
+      {{ status_message|default:"Your account is awaiting authorization from the college administration." }}
+    </p>
+
+    <div class="as-sim-box p-3 text-start small text-muted mb-4">
+      <i class="bi bi-info-circle text-info me-1"></i>
+      For security and institutional governance, student attendance, benefit applications, and academic records remain restricted until an authorized college administrator, HOD, or UG Coordinator approves your account.
+    </div>
+
+    <div class="d-grid gap-2">
+      <a href="{% url 'accounts:login' %}" class="btn btn-primary">
+        <i class="bi bi-arrow-left me-1"></i> Return to Sign In
+      </a>
+    </div>
+  </div>
+</body>
+</html>

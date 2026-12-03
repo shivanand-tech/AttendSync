@@ -3,12 +3,13 @@ from django.contrib.auth import authenticate, login, logout
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from core.models import AuditLog, Department
 from core.services import get_client_ip, log_audit
 from .forms import AdminPasswordResetForm, LoginForm, UserCreationForm, UserEditForm
-from .models import User, UserRole
+from .models import AccountApprovalStatus, User, UserRole
 from .permissions import admin_required, get_dashboard_url_for_user
 from .rate_limit import clear_failed_attempts, is_rate_limited, record_failed_attempt
 
@@ -92,7 +93,65 @@ def login_view(request):
                         request,
                         "Your account has been deactivated. Please contact your college administrator."
                     )
-                    return render(request, 'auth/login.html', {'form': form})
+                    return render(request, 'auth/account_status.html', {
+                        'status': 'DISABLED',
+                        'status_title': 'Account Deactivated',
+                        'status_message': 'Your account has been deactivated or disabled. Please contact your college administrator.',
+                    })
+
+                if user.approval_status == AccountApprovalStatus.PENDING:
+                    log_audit(
+                        action='LOGIN_PENDING_ATTEMPT',
+                        request=request,
+                        user=user,
+                        reason="Attempted login before account authorization",
+                        metadata={'username': username, 'role': user.role}
+                    )
+                    messages.warning(
+                        request,
+                        "Your account is awaiting authorization from the college administration."
+                    )
+                    return render(request, 'auth/account_status.html', {
+                        'status': 'PENDING',
+                        'status_title': 'Account Pending Authorization',
+                        'status_message': 'Your account is awaiting authorization from the college administration.',
+                    })
+
+                if user.approval_status == AccountApprovalStatus.REJECTED:
+                    log_audit(
+                        action='LOGIN_REJECTED_ATTEMPT',
+                        request=request,
+                        user=user,
+                        reason="Attempted login on rejected account",
+                        metadata={'username': username, 'role': user.role}
+                    )
+                    msg = "Your account authorization request was rejected. Please contact the college administration."
+                    if user.rejection_reason:
+                        msg = f"{msg} Reason: {user.rejection_reason}"
+                    messages.error(request, msg)
+                    return render(request, 'auth/account_status.html', {
+                        'status': 'REJECTED',
+                        'status_title': 'Account Authorization Rejected',
+                        'status_message': msg,
+                    })
+
+                if not user.is_authorized_for_portal:
+                    log_audit(
+                        action='LOGIN_INACTIVE_ATTEMPT',
+                        request=request,
+                        user=user,
+                        reason="Attempted login on suspended or inactive student profile",
+                        metadata={'username': username, 'role': user.role}
+                    )
+                    messages.error(
+                        request,
+                        "Your student enrollment or portal access is currently suspended. Please contact the academic office."
+                    )
+                    return render(request, 'auth/account_status.html', {
+                        'status': 'DISABLED',
+                        'status_title': 'Portal Access Suspended',
+                        'status_message': 'Your student enrollment or portal access is currently suspended. Please contact the academic office.',
+                    })
 
                 # Successful authentication
                 clear_failed_attempts(username, client_ip)
@@ -139,6 +198,32 @@ def login_view(request):
     return render(request, 'auth/login.html', {'form': form})
 
 
+def account_status_view(request):
+    """
+    Displays a clear status page for accounts awaiting authorization, rejected, or disabled.
+    """
+    status_param = request.GET.get('status', 'PENDING').upper()
+    if status_param == AccountApprovalStatus.REJECTED:
+        ctx = {
+            'status': 'REJECTED',
+            'status_title': 'Account Authorization Rejected',
+            'status_message': 'Your account authorization request was rejected. Please contact the college administration.',
+        }
+    elif status_param in ('DISABLED', 'INACTIVE'):
+        ctx = {
+            'status': 'DISABLED',
+            'status_title': 'Account Disabled',
+            'status_message': 'Your account has been disabled or deactivated. Please contact your college administrator.',
+        }
+    else:
+        ctx = {
+            'status': 'PENDING',
+            'status_title': 'Account Pending Authorization',
+            'status_message': 'Your account is awaiting authorization from the college administration.',
+        }
+    return render(request, 'auth/account_status.html', ctx)
+
+
 def logout_view(request):
     """
     Secure logout view terminating the active session.
@@ -165,6 +250,7 @@ def user_list_view(request):
     role_filter = request.GET.get('role', '').strip()
     status_filter = request.GET.get('status', '').strip()
     dept_filter = request.GET.get('department', '').strip()
+    approval_filter = request.GET.get('approval', '').strip()
 
     users = User.objects.select_related('department').all().order_by('-created_at')
 
@@ -186,6 +272,9 @@ def user_list_view(request):
         elif status_filter == 'inactive':
             users = users.filter(is_active=False)
 
+    if approval_filter:
+        users = users.filter(approval_status=approval_filter)
+
     if dept_filter:
         users = users.filter(department_id=dept_filter)
 
@@ -200,10 +289,12 @@ def user_list_view(request):
         'page_obj': page_obj,
         'departments': departments,
         'roles': roles,
+        'approval_choices': AccountApprovalStatus.choices,
         'search_query': search_query,
         'selected_role': role_filter,
         'selected_status': status_filter,
         'selected_dept': dept_filter,
+        'selected_approval': approval_filter,
         'total_count': paginator.count,
     })
 
@@ -227,6 +318,7 @@ def user_create_view(request):
             )
             messages.success(request, f"User '{user.username}' created successfully.")
             return redirect('accounts:user_list')
+
     else:
         form = UserCreationForm()
 
@@ -265,6 +357,7 @@ def user_edit_view(request, user_id):
             )
             messages.success(request, f"User '{target_user.username}' updated successfully.")
             return redirect('accounts:user_list')
+
     else:
         form = UserEditForm(instance=target_user)
 
@@ -286,6 +379,7 @@ def user_toggle_active_view(request, user_id):
             messages.error(request, "Security protection: You cannot deactivate your own account.")
             return redirect('accounts:user_list')
 
+
         target_user.is_active = not target_user.is_active
         target_user.save()
 
@@ -303,6 +397,7 @@ def user_toggle_active_view(request, user_id):
         messages.success(request, f"User '{target_user.username}' has been {status_text}.")
 
     return redirect('accounts:user_list')
+
 
 
 @admin_required
@@ -329,6 +424,7 @@ def user_reset_password_view(request, user_id):
             )
             messages.success(request, f"Password for '{target_user.username}' has been reset successfully.")
             return redirect('accounts:user_list')
+
     else:
         form = AdminPasswordResetForm()
 
@@ -372,3 +468,72 @@ def audit_log_list_view(request):
         'search_query': search_query,
         'total_count': paginator.count,
     })
+
+
+@admin_required
+def user_approve_view(request, user_id):
+    """
+    Authorize a pending or rejected user account.
+    """
+    if request.method == 'POST':
+        target_user = get_object_or_404(User, pk=user_id)
+        if target_user.id == request.user.id:
+            messages.error(request, "You cannot modify the authorization status of your own account.")
+            return redirect('accounts:user_list')
+
+        target_user.approval_status = AccountApprovalStatus.APPROVED
+        target_user.is_active = True
+        target_user.approved_by = request.user
+        target_user.approved_at = timezone.now()
+        target_user.rejection_reason = ""
+        target_user.save()
+
+        profile = getattr(target_user, 'student_profile', None)
+        if profile is not None and not profile.is_active:
+            profile.is_active = True
+            profile.save(update_fields=['is_active'])
+
+        log_audit(
+            action='USER_APPROVED',
+            request=request,
+            target_model='User',
+            target_record_id=str(target_user.id),
+            reason=f"Authorized user account {target_user.username}",
+            metadata={'username': target_user.username, 'role': target_user.role}
+        )
+        messages.success(request, f"User '{target_user.username}' has been authorized.")
+    return redirect('accounts:user_list')
+
+
+@admin_required
+def user_reject_view(request, user_id):
+    """
+    Reject a user account authorization request.
+    """
+    if request.method == 'POST':
+        target_user = get_object_or_404(User, pk=user_id)
+        if target_user.id == request.user.id:
+            messages.error(request, "You cannot reject your own administrative account.")
+            return redirect('accounts:user_list')
+
+        reason = request.POST.get('rejection_reason', '').strip()[:255]
+        target_user.approval_status = AccountApprovalStatus.REJECTED
+        target_user.is_active = False
+        target_user.rejection_reason = reason or "Rejected by system administrator."
+        target_user.save()
+
+        profile = getattr(target_user, 'student_profile', None)
+        if profile is not None and profile.is_active:
+            profile.is_active = False
+            profile.save(update_fields=['is_active'])
+
+        log_audit(
+            action='USER_REJECTED',
+            request=request,
+            target_model='User',
+            target_record_id=str(target_user.id),
+            reason=f"Rejected user account {target_user.username}: {target_user.rejection_reason}",
+            metadata={'username': target_user.username, 'role': target_user.role}
+        )
+        messages.warning(request, f"User '{target_user.username}' authorization has been rejected.")
+    return redirect('accounts:user_list')
